@@ -1,0 +1,210 @@
+<!-- ============================================================
+     Gestor de opciones del journal (tipo Notion) — compartido.
+     Expone window.openOptMgr(key) y emite el evento
+     'options-updated' (detail: {key, list}) al guardar.
+     Claves disponibles: confluencias, kept_out, setups, sesiones, pares
+     ============================================================ -->
+<style>
+  .om-overlay{display:none;position:fixed;inset:0;z-index:260;background:rgba(2,4,8,.72);backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:20px}
+  .om-overlay.open{display:flex}
+  .om-panel{width:100%;max-width:540px;background:#0b0f17;border:1px solid rgba(148,163,184,.18);border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.6);max-height:86vh;display:flex;flex-direction:column}
+  .om-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+  .om-head h3{margin:0;font-size:17px}
+  .om-head p{margin:3px 0 0;font-size:12px;color:#8a92a6}
+  .om-keys{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .om-key{padding:6px 12px;border-radius:99px;border:1px solid rgba(148,163,184,.18);background:transparent;color:#8a92a6;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+  .om-key.on{background:rgba(245,196,81,.12);color:#f5c451;border-color:rgba(245,196,81,.35)}
+  .om-list{display:grid;gap:6px;overflow:auto;min-height:60px;padding-right:2px}
+  .om-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid rgba(148,163,184,.12);border-radius:10px;background:rgba(148,163,184,.03)}
+  .om-row .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .om-row input[type=text]{flex:1;background:transparent;border:0;color:#e8ecf4;font-size:13px;font-family:inherit;outline:none;min-width:0}
+  .om-row select{background:#0b0f17;border:1px solid rgba(148,163,184,.18);border-radius:8px;color:#e8ecf4;padding:5px 8px;font-family:inherit;font-size:12px;outline:none}
+  .om-del{background:none;border:0;color:#8a92a6;cursor:pointer;font-size:13px}
+  .om-del:hover{color:#e05a5a}
+  .om-add{display:flex;gap:8px;margin-top:12px}
+  .om-add input[type=text]{flex:1;background:rgba(7,11,20,.6);border:1px solid rgba(148,163,184,.18);border-radius:10px;color:#e8ecf4;padding:9px 12px;font-family:inherit;outline:none}
+  .om-add input[type=text]:focus{border-color:rgba(245,196,81,.45)}
+  .om-add select{background:rgba(7,11,20,.6);border:1px solid rgba(148,163,184,.18);border-radius:10px;color:#e8ecf4;padding:9px 10px;font-family:inherit;font-size:12.5px;outline:none}
+  .om-btn{padding:9px 14px;border-radius:10px;border:1px solid rgba(148,163,184,.18);background:rgba(148,163,184,.06);color:#e8ecf4;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+  .om-btn:hover{background:rgba(245,196,81,.1);border-color:rgba(245,196,81,.35)}
+  .om-empty{color:#8a92a6;font-size:12.5px;padding:10px 4px}
+  .om-x{background:none;border:0;color:#8a92a6;cursor:pointer;font-size:15px}
+  .om-x:hover{color:#e8ecf4}
+</style>
+
+<div class="om-overlay" id="opt-mgr">
+  <div class="om-panel">
+    <div class="om-head">
+      <div><h3 id="om-title">Editar opciones</h3><p>Añade, renombra o elimina. Se guarda automáticamente.</p></div>
+      <button class="om-x" id="om-close" type="button"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="om-keys" id="om-keys"></div>
+    <div id="om-newlist-row" style="display:none;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.15);border-radius:12px;padding:10px;margin-bottom:10px">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="om-nl-name" placeholder="Nombre de la lista (ej. Emoción, Broker…)" style="flex:1;background:rgba(7,11,20,.6);border:1px solid rgba(148,163,184,.18);border-radius:10px;color:#e8ecf4;padding:9px 12px;font-family:inherit;outline:none">
+        <button class="om-btn" id="om-newlist-ok" type="button"><i class="fas fa-plus"></i> Crear</button>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#8a92a6;cursor:pointer">
+        <input type="checkbox" id="om-nl-colored" style="accent-color:#f5c451"> Opciones con color (como las confluencias)
+      </label>
+    </div>
+    <div class="om-list" id="om-list"></div>
+    <div id="om-list-actions" style="display:none;margin-top:10px">
+      <button class="om-btn" id="om-list-del" type="button" style="color:#e05a5a;border-color:rgba(224,90,90,.35)">
+        <i class="fas fa-trash"></i> Eliminar esta lista
+      </button>
+    </div>
+    <div class="om-add">
+      <input type="text" id="om-new-name" placeholder="Nueva opción…">
+      <select id="om-new-color"></select>
+      <button class="om-btn" id="om-add" type="button"><i class="fas fa-plus"></i> Añadir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const HEX = {gold:'#f5c451', amber:'#e0a93c', red:'#e05a5a', violet:'#a98ef5',
+               green:'#57b894', blue:'#5aa7e0', dim:'#8a92a6'};
+  window.OPT_HEX = HEX;
+  const BUILTIN_META = {
+    confluencias: {label: 'Confluencias', colored: true},
+    kept_out:     {label: 'Razones (kept out)', colored: true},
+    setups:       {label: 'Estrategias', colored: false},
+    sesiones:     {label: 'Sesiones', colored: false},
+    pares:        {label: 'Pares', colored: false},
+  };
+  let CUSTOM = [];   // listas nuevas creadas por el usuario [{key,label,colored}]
+  function metaAll(){
+    const m = Object.assign({}, BUILTIN_META);
+    CUSTOM.forEach(c => { m[c.key] = {label: c.label, colored: !!c.colored, custom: true}; });
+    return m;
+  }
+  function refreshCustomMeta(){
+    return fetch('/api/custom-lists').then(r => r.json())
+      .then(l => { CUSTOM = Array.isArray(l) ? l : []; })
+      .catch(() => { CUSTOM = []; });
+  }
+  function announceLists(){
+    document.dispatchEvent(new CustomEvent('custom-lists-updated', {detail: {lists: [...CUSTOM]}}));
+  }
+  let KEY = 'setups', LIST = [];
+
+  function renderKeys(){
+    const meta = metaAll();
+    q('#om-keys').innerHTML = Object.keys(meta).map(k =>
+      `<button class="om-key${k === KEY ? ' on' : ''}" data-k="${k}" type="button">${meta[k].label}</button>`).join('') +
+      `<button class="om-key om-newlist-btn" id="om-newlist-btn" type="button" title="Crear una lista nueva (campo extra al registrar trades)"><i class="fas fa-plus"></i> Nueva lista</button>`;
+    qa('#om-keys .om-key[data-k]').forEach(b => b.onclick = () => { KEY = b.dataset.k; openOptMgr(KEY); });
+    q('#om-newlist-btn').onclick = () => {
+      const row = q('#om-newlist-row');
+      row.style.display = row.style.display === 'none' ? '' : 'none';
+      if (row.style.display !== 'none'){ q('#om-nl-name').value = ''; q('#om-nl-name').focus(); }
+    };
+    q('#om-list-actions').style.display = meta[KEY] && meta[KEY].custom ? '' : 'none';
+  }
+
+  q('#om-newlist-ok').onclick = async () => {
+    const label = q('#om-nl-name').value.trim();
+    if (!label){ q('#om-nl-name').focus(); return; }
+    const colored = q('#om-nl-colored').checked;
+    const j = await (await fetch('/api/custom-lists', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({label, colored})})).json();
+    if (!j.success){ showToast(j.error || 'Error al crear la lista', true); return; }
+    q('#om-newlist-row').style.display = 'none';
+    await refreshCustomMeta();
+    announceLists();
+    KEY = j.list.key;
+    openOptMgr(KEY);
+    showToast('Lista "' + label + '" creada — ya aparece al registrar trades ✓');
+  };
+  q('#om-nl-name').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); q('#om-newlist-ok').click(); } });
+  q('#om-list-del').onclick = async () => {
+    const meta = metaAll();
+    if (!meta[KEY] || !meta[KEY].custom) return;
+    if (!confirm('¿Eliminar la lista "' + meta[KEY].label + '" y sus opciones? Los trades guardados conservan los valores.')) return;
+    const j = await (await fetch('/api/custom-lists/' + KEY, {method:'DELETE'})).json();
+    if (!j.success){ showToast(j.error || 'Error', true); return; }
+    KEY = 'setups';
+    await refreshCustomMeta();
+    announceLists();
+    openOptMgr(KEY);
+    showToast('Lista eliminada');
+  };
+
+  async function save(){
+    await fetch('/api/options/' + KEY, {
+      method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({options: LIST}),
+    });
+    document.dispatchEvent(new CustomEvent('options-updated', {detail: {key: KEY, list: [...LIST]}}));
+  }
+
+  function render(){
+    const meta = metaAll();
+    const colored = meta[KEY].colored;
+    q('#om-new-color').style.display = colored ? '' : 'none';
+    qa('#om-row-color').forEach(e => e.style.display = colored ? '' : 'none');
+    q('#om-list').innerHTML = LIST.length ? LIST.map((o, i) => `
+      <div class="om-row">
+        ${colored ? `<span class="dot" style="background:${HEX[o.color] || HEX.dim}"></span>` : ''}
+        <input type="text" value="${(o.name || '').replace(/"/g, '&quot;')}" data-ren="${i}">
+        ${colored ? `<select data-col="${i}">
+            ${Object.keys(HEX).map(c => `<option value="${c}"${o.color === c ? ' selected' : ''}>${c}</option>`).join('')}
+          </select>` : ''}
+        <button class="om-del" data-del="${i}" type="button"><i class="fas fa-trash"></i></button>
+      </div>`).join('')
+      : `<div class="om-empty">Lista vacía — añade la primera opción abajo.</div>`;
+    qa('#om-list [data-ren]').forEach(inp => inp.onchange = async () => {
+      const v = inp.value.trim();
+      if (v) LIST[+inp.dataset.ren].name = v;
+      await save(); render();
+    });
+    qa('#om-list [data-col]').forEach(sel => sel.onchange = async () => {
+      LIST[+sel.dataset.col].color = sel.value;
+      await save(); render();
+    });
+    qa('#om-list [data-del]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.del;
+      const removed = LIST.splice(i, 1)[0];
+      render();   // desaparece ya; se guarda al agotarse la ventana de deshacer
+      undoToast('Opción "' + removed.name + '" eliminada',
+        async () => { LIST.splice(Math.min(i, LIST.length), 0, removed); render(); await save(); showToast('Opción restaurada ✓'); },
+        () => { save(); });
+    });
+  }
+
+  window.openOptMgr = function(key){
+    const meta = metaAll();
+    KEY = meta[key] ? key : KEY;
+    q('#om-title').textContent = 'Editar ' + (meta[KEY] ? meta[KEY].label.toLowerCase() : 'opciones');
+    renderKeys();
+    // cargar lo último del servidor
+    fetch('/api/options').then(r => r.json()).then(all => {
+      LIST = (all[KEY] || []).map(o => ({name: o.name, color: o.color || 'dim'}));
+      render();
+    });
+    q('#opt-mgr').classList.add('open');
+    setTimeout(() => q('#om-new-name').focus(), 50);
+  };
+
+  q('#om-close').onclick = () => q('#opt-mgr').classList.remove('open');
+  q('#opt-mgr').addEventListener('click', e => { if (e.target === q('#opt-mgr')) q('#opt-mgr').classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') q('#opt-mgr').classList.remove('open'); });
+
+  q('#om-add').onclick = async () => {
+    const name = q('#om-new-name').value.trim();
+    if (!name) return;
+    LIST.push({name, color: q('#om-new-color').value || 'dim'});
+    q('#om-new-name').value = '';
+    await save(); render();
+  };
+  q('#om-new-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); q('#om-add').click(); }
+  });
+
+  refreshCustomMeta();   // cargar las listas propias al iniciar
+})();
+</script>

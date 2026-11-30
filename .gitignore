@@ -1,0 +1,11 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+.env
+*.log
+Nueva carpeta/
+export_notion/
+trading_journal/static/uploads/*
+!trading_journal/static/uploads/.gitkeep
+trading_journal/__pycache__/
+trading_journal/static/uploads

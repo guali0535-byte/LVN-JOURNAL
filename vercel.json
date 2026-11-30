@@ -1,0 +1,9 @@
+﻿{
+  "version": 2,
+  "builds": [
+    { "src": "trading_journal/app.py", "use": "@vercel/python" }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "trading_journal/app.py" }
+  ]
+}

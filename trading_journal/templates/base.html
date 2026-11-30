@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}GexJournal{% endblock %}</title>
+<link rel="icon" type="image/png" href="/static/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#030407; --panel:#070a10; --card:rgba(10,14,22,.66); --card-solid:#0a0f18;
+  --border:rgba(148,163,184,.08); --border-strong:rgba(148,163,184,.16);
+  --txt:#e8eef9; --txt-dim:#9aa5b8; --txt-faint:#5b6478;
+  --mint:#e0a93c; --mint-hi:#f5c451; --red:#fb4d5c; --amber:#f6a723; --violet:#8b7cf8;
+  --glow-mint:0 0 24px rgba(245,196,81,.25); --radius:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scrollbar-color:rgba(148,163,184,.25) transparent}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:
+    radial-gradient(1100px 700px at 85% -10%, rgba(245,196,81,.05), transparent 60%),
+    radial-gradient(900px 700px at -10% 35%, rgba(139,124,248,.04), transparent 60%),
+    var(--bg);
+  color:var(--txt); min-height:100vh; -webkit-font-smoothing:antialiased;
+}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.35)}
+::-webkit-scrollbar-track{background:transparent}
+.num{font-variant-numeric:tabular-nums}
+
+/* ============ SIDEBAR (idéntica a la del journal) ============ */
+.sidebar{position:fixed;inset:0 auto 0 0;width:236px;z-index:50;
+  background:linear-gradient(180deg,rgba(13,19,31,.92),rgba(9,13,22,.96));
+  border-right:1px solid var(--border);backdrop-filter:blur(14px);
+  display:flex;flex-direction:column;padding:22px 14px 16px}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 8px 22px}
+.brand-mark{width:40px;height:40px;border-radius:12px;flex:none;overflow:hidden;
+  background:#0a0f18;display:grid;place-items:center;box-shadow:0 0 18px rgba(245,196,81,.18), inset 0 0 0 1px rgba(245,196,81,.25)}
+.brand-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.brand h1{font-family:'Outfit',sans-serif;font-size:18.5px;font-weight:700;letter-spacing:.2px}
+.brand h1 span{background:linear-gradient(90deg,#f7d98c,#e8b96a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.brand small{display:block;font-size:10.5px;color:var(--txt-faint);font-weight:500;letter-spacing:.4px;margin-top:2px}
+.nav-label{font-size:10.5px;letter-spacing:1.6px;color:var(--txt-faint);font-weight:700;padding:14px 12px 8px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:10px;
+  border:0;background:transparent;color:var(--txt-dim);font-size:13.5px;font-weight:500;cursor:pointer;
+  text-decoration:none;position:relative;font-family:inherit;text-align:left;transition:background .15s,color .15s}
+.nav-item i{width:18px;text-align:center;font-size:14px;opacity:.85}
+.nav-item:hover{color:var(--txt);background:rgba(148,163,184,.07)}
+.nav-item.active{color:var(--mint-hi);background:rgba(245,196,81,.08)}
+.nav-item.active::before{content:'';position:absolute;left:-14px;top:22%;height:56%;width:3px;border-radius:99px;
+  background:var(--mint-hi);box-shadow:0 0 10px rgba(245,196,81,.6)}
+.spacer{flex:1}
+.side-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(245,196,81,.9),rgba(217,154,43,.85));color:#241a05;font-weight:700;
+  font-size:13.5px;border:0;cursor:pointer;font-family:inherit;box-shadow:0 4px 20px rgba(245,196,81,.3)}
+.side-note{font-size:10.5px;color:var(--txt-faint);text-align:center;padding-top:10px}
+
+/* ============ CONTENIDO ============ */
+.content{margin-left:236px;padding:26px 30px 60px}
+.topbar{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px}
+.topbar h2{font-family:'Outfit',sans-serif;font-size:27px;font-weight:700}
+.topbar h2 em{font-style:normal;color:var(--mint-hi)}
+.topbar p{color:var(--txt-dim);font-size:.92rem;margin-top:3px}
+.chips{display:flex;gap:6px}
+.chip{padding:7px 13px;border-radius:99px;border:1px solid var(--border-strong);
+  background:transparent;color:var(--txt-dim);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;
+  transition:all .15s}
+.chip:hover{color:var(--txt)}
+.chip.on{background:rgba(245,196,81,.12);color:var(--mint-hi);border-color:rgba(245,196,81,.45)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:11px;border:1px solid var(--border-strong);
+  background:rgba(148,163,184,.06);color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s}
+.btn:hover{background:rgba(148,163,184,.12)}
+.btn-primary{background:linear-gradient(135deg,rgba(245,196,81,.9),rgba(217,154,43,.85));color:#241a05;border:0;font-weight:700;box-shadow:0 4px 20px rgba(245,196,81,.3)}
+.btn-danger{color:var(--red);border-color:rgba(251,77,92,.35)}
+.btn-danger:hover{background:rgba(251,77,92,.1)}
+.btn-sm{padding:6px 11px;font-size:12px;border-radius:9px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:18px 20px;backdrop-filter:blur(8px);position:relative}
+.card h3{font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--txt-faint);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h3 .fa-solid{color:var(--mint-hi)}
+
+/* forms */
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--txt-faint)}
+.fld input,.fld select,.fld textarea{background:rgba(7,11,20,.6);border:1px solid var(--border-strong);
+  border-radius:10px;color:var(--txt);padding:10px 12px;font-size:13.5px;font-family:inherit;outline:none;transition:border-color .15s}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:rgba(245,196,81,.55)}
+.fld textarea{resize:vertical;min-height:70px}
+.grid-form{display:grid;gap:12px}
+
+/* boton "editar" junto a labels de campos editables desde la web */
+.cf-manage-btn{margin-left:6px;background:none;border:0;color:var(--txt-faint);font-size:10.5px;
+  letter-spacing:.5px;cursor:pointer;font-family:inherit;text-transform:uppercase;font-weight:700}
+.cf-manage-btn:hover{color:var(--mint-hi)}
+
+/* galeria de capturas multiples */
+.shot-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:34px}
+.shot-grid .shot-item{position:relative}
+.shot-grid img{width:72px;height:46px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:zoom-in;display:block}
+.shot-grid .shot-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
+  border:1px solid rgba(251,77,92,.5);background:#1a0d10;color:#fb7185;font-size:9px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center}
+.shot-grid .shot-x:hover{background:#2a1114}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.3px}
+.b-win{background:rgba(93,206,143,.13);color:#5fce8f}
+.b-loss{background:rgba(251,77,92,.14);color:var(--red)}
+.b-amber{background:rgba(246,167,35,.14);color:var(--amber)}
+.b-info{background:rgba(139,124,248,.14);color:var(--violet)}
+.b-dim{background:rgba(148,163,184,.12);color:var(--txt-dim)}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--txt-faint);
+  padding:9px 10px;border-bottom:1px solid var(--border-strong);text-align:left;font-weight:700}
+.tbl td{padding:10px;border-bottom:1px solid var(--border)}
+.tbl tr:hover td{background:rgba(148,163,184,.04)}
+.tbl .r{text-align:right}
+.side{display:flex;align-items:center;gap:6px;font-weight:700}
+.side.long{color:var(--mint-hi)} .side.short{color:var(--red)}
+
+/* toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateY(12px);opacity:0;pointer-events:none;
+  background:var(--card-solid);border:1px solid var(--border-strong);border-left:3px solid var(--mint-hi);
+  border-radius:12px;padding:12px 18px;display:flex;gap:10px;align-items:center;font-size:13.5px;z-index:200;
+  transition:all .25s;max-width:min(90vw,560px)}
+.toast.show{transform:none;opacity:1;pointer-events:auto}
+.toast.err{border-left-color:var(--red)}
+.toast i{color:var(--mint-hi)} .toast.err i{color:var(--red)}
+.toast-undo{background:rgba(245,196,81,.14);border:1px solid rgba(245,196,81,.45);color:#f5c451;
+  border-radius:99px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+.toast-undo:hover{background:rgba(245,196,81,.28)}
+
+/* empty */
+.empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px 20px;color:var(--txt-faint);text-align:center}
+.empty i{font-size:34px;opacity:.4}
+.empty p{font-size:13px;max-width:340px}
+
+@media (max-width:860px){
+  .sidebar{width:64px;padding:18px 8px}
+  .brand h1,.brand small,.nav-item span,.nav-label,.side-btn span,.side-note{display:none}
+  .brand{justify-content:center;padding-bottom:16px}
+  .nav-item{justify-content:center;padding:12px}
+  .side-btn{justify-content:center}
+  .content{margin-left:64px;padding:20px 14px 40px}
+  .topbar{flex-direction:column;align-items:flex-start}
+}
+{% block extra_css %}{% endblock %}
+</style>
+</head>
+<body>
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark"><img src="/static/logo.png" alt="GexJournal"></div>
+    <div>
+      <h1>Gex<span>Journal</span></h1>
+      <small>Trading Journal</small>
+    </div>
+  </div>
+
+  <div class="nav-label">Journal</div>
+  <a class="nav-item" href="/"><i class="fas fa-chart-simple"></i><span>Dashboard</span></a>
+  <a class="nav-item{% if page_id == 'entries' %} active{% endif %}" href="/entries"><i class="fas fa-pen-to-square"></i><span>Entradas</span></a>
+  <a class="nav-item" href="/#view-log"><i class="fas fa-book"></i><span>Trade Log</span></a>
+  <a class="nav-item{% if page_id == 'orders' %} active{% endif %}" href="/orders"><i class="fas fa-list-check"></i><span>Órdenes</span></a>
+
+  <div class="nav-label">Trades</div>
+  <a class="nav-item" href="/#view-calendar"><i class="fas fa-calendar-days"></i><span>Calendario</span></a>
+
+  <div class="nav-label">Trading</div>
+  <a class="nav-item{% if page_id == 'premarket' %} active{% endif %}" href="/premarket"><i class="fas fa-binoculars"></i><span>Premarket</span></a>
+  <a class="nav-item{% if page_id == 'playbook' %} active{% endif %}" href="/playbook"><i class="fas fa-book-open"></i><span>Playbook</span></a>
+  <a class="nav-item{% if page_id == 'accounts' %} active{% endif %}" href="/accounts"><i class="fas fa-wallet"></i><span>Cuentas</span></a>
+
+  <div class="nav-label">Recursos</div>
+  <a class="nav-item" href="/#nav-import" id="link-import"><i class="fas fa-file-import"></i><span>Importar CSV</span></a>
+  <button class="nav-item" id="nav-options" onclick="openOptMgr('setups')"><i class="fas fa-sliders"></i><span>Opciones del journal</span></button>
+
+  <div class="spacer"></div>
+  {% block sidebar_foot %}{% endblock %}
+  <div class="side-note">GexJournal · local</div>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="content">
+  {% block content %}{% endblock %}
+</main>
+
+<div class="toast" id="toast"><i class="fas fa-circle-check"></i><span id="toast-msg"></span><button class="toast-undo" id="toast-undo" type="button" hidden>Deshacer</button></div>
+
+<!-- visor de capturas + input de subida compartidos -->
+<div id="lightbox" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(2,4,8,.9);backdrop-filter:blur(6px);align-items:center;justify-content:center;cursor:zoom-out" onclick="this.style.display='none'">
+  <img id="lightbox-img" style="max-width:92vw;max-height:92vh;border-radius:12px;box-shadow:0 10px 60px rgba(0,0,0,.7)" alt="Captura">
+</div>
+
+<!-- gestor de opciones del journal (confluencias, estrategias, sesiones, pares…) -->
+{% include '_options_manager.html' %}
+<input type="file" id="global-file-input" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" style="display:none">
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const fmtMoney = v => (v ?? 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtSign = v => (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + fmtMoney(Math.abs(v));
+
+function showToast(msg, err=false){
+  commitPendingUndo();   // cualquier otro aviso confirma el borrado pendiente
+  $('#toast-msg').textContent = msg;
+  const t = $('#toast');
+  t.classList.toggle('err', err);
+  t.querySelector('i').className = err ? 'fas fa-circle-exclamation' : 'fas fa-circle-check';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3400);
+}
+
+/* ---- ventana de deshacer: los borrados se confirman al cabo de UNDO_SECS ---- */
+const UNDO_SECS = 7;
+let UNDO = null;
+function commitPendingUndo(){
+  if (!UNDO) return;
+  clearInterval(UNDO.tick); clearTimeout(UNDO.timer);
+  const commit = UNDO.commit; UNDO = null;
+  const b = $('#toast-undo'); if (b) b.hidden = true;
+  try { commit(); } catch(e){}
+}
+window.undoClick = () => {
+  if (!UNDO) return;
+  clearInterval(UNDO.tick); clearTimeout(UNDO.timer);
+  const undo = UNDO.undo; UNDO = null;
+  const b = $('#toast-undo'); if (b) b.hidden = true;
+  try { undo(); } catch(e){}
+};
+(() => { const b = $('#toast-undo'); if (b) b.onclick = () => undoClick(); })();
+function undoToast(msg, undo, commit, secs = UNDO_SECS){
+  commitPendingUndo();   // si había otro borrado pendiente, se confirma
+  UNDO = {undo, commit, tick: null, timer: null};
+  const t = $('#toast');
+  t.classList.remove('err');
+  t.querySelector('i').className = 'fas fa-trash-can';
+  $('#toast-msg').textContent = msg;
+  const b = $('#toast-undo');
+  b.hidden = false;
+  let left = secs;
+  const paint = () => { b.textContent = 'Deshacer (' + left + 's)'; };
+  paint();
+  UNDO.tick = setInterval(() => { left -= 1; if (left > 0) paint(); }, 1000);
+  UNDO.timer = setTimeout(commitPendingUndo, secs * 1000);
+  t.classList.add('show');
+}
+/* si cierras o recargas la pagina con un borrado pendiente, se confirma */
+window.addEventListener('beforeunload', () => { if (UNDO) commitPendingUndo(); });
+
+/* ---- visor ---- */
+function openImage(url){
+  $('#lightbox-img').src = url;
+  $('#lightbox').style.display = 'flex';
+}
+
+/* ---- subida de capturas: pickUpload / pegar desde portapapeles ---- */
+function uploadFile(file, cb){
+  showToast('Subiendo captura…');
+  const fd = new FormData();
+  fd.append('file', file, file.name || 'pegado.' + (file.type.split('/')[1] || 'png'));
+  fetch('/api/uploads', {method:'POST', body:fd})
+    .then(r => r.json())
+    .then(j => {
+      if (j.success){ showToast('Captura añadida ✓'); cb(j.url); }
+      else showToast(j.error || 'No se pudo subir la imagen', true);
+    })
+    .catch(e => showToast('Error al subir: ' + e.message, true));
+}
+
+function pickUpload(cb){
+  const input = $('#global-file-input');
+  input.value = '';
+  input.onchange = () => {
+    const file = input.files[0];
+    if (file) uploadFile(file, cb);
+  };
+  input.click();
+}
+
+/* ---- pegar imágenes desde el portapapeles (estilo Notion) ----
+   Cada página define window.onPasteImage(url) para recibir la captura. */
+document.addEventListener('paste', e => {
+  if (typeof window.onPasteImage !== 'function') return;
+  const items = (e.clipboardData || {}).items || [];
+  for (const it of items){
+    if (it.type && it.type.startsWith('image/')){
+      const file = it.getAsFile();
+      if (file){
+        e.preventDefault();
+        uploadFile(file, url => window.onPasteImage(url, file));
+      }
+      return;
+    }
+  }
+});
+</script>
+{% block page_js %}{% endblock %}
+</body>
+</html>

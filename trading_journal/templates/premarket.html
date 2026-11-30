@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% block title %}Premarket · GexJournal{% endblock %}
+
+{% block extra_css %}
+/* ---------- editor guiado ---------- */
+.pm-head-btns{display:flex;gap:8px}
+.plan-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.plan-chip{padding:7px 14px;border-radius:99px;border:1px solid var(--border-strong);background:transparent;color:var(--txt-dim);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.plan-chip:hover{color:var(--txt)}
+.plan-chip.on{background:rgba(245,196,81,.12);color:#f5c451;border-color:rgba(245,196,81,.4)}
+.editor-card{padding:18px;border:1px solid var(--border-strong);border-radius:14px;background:rgba(148,163,184,.03);margin-bottom:14px}
+.editor-card h3{margin:0 0 12px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-faint)}
+.editor-card h3 .hint{font-size:11px;letter-spacing:0;text-transform:none;color:var(--txt-faint);font-weight:500;margin-left:8px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.frow.one{grid-template-columns:1fr}
+.flabel{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-faint);font-weight:700;margin-bottom:5px}
+.editor-card input[type=text],.editor-card input[type=date],.editor-card select,.editor-card textarea{
+  width:100%;background:rgba(9,14,24,.85);border:1px solid var(--border-strong);border-radius:10px;color:var(--txt);
+  font:500 13px 'Inter';padding:9px 11px;outline:none;transition:.15s;box-sizing:border-box;font-family:'Inter',sans-serif}
+.editor-card textarea{resize:vertical;min-height:64px;line-height:1.5}
+.editor-card input:focus,.editor-card select:focus,.editor-card textarea:focus{border-color:rgba(245,196,81,.45);box-shadow:0 0 0 3px rgba(245,196,81,.10)}
+/* chips de sesgo / direccion */
+.chip-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.pick{padding:7px 14px;border-radius:99px;border:1px solid var(--border-strong);background:transparent;color:var(--txt-dim);font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:.12s}
+.pick:hover{color:var(--txt)}
+.pick.on{background:rgba(245,196,81,.14);color:#f5c451;border-color:rgba(245,196,81,.45)}
+.pick.on.buy{background:rgba(87,184,148,.14);color:#7fd6b2;border-color:rgba(87,184,148,.45)}
+.pick.on.sell{background:rgba(224,90,90,.14);color:#fb7185;border-color:rgba(224,90,90,.45)}
+/* estadistica del setup (trades registrados con ese setup) */
+.sc-stat{flex:none;font-size:10.5px;font-weight:800;border-radius:7px;padding:4px 8px;background:rgba(148,163,184,.10);color:var(--txt-dim);white-space:nowrap}
+.sc-stat.pos{background:rgba(87,184,148,.14);color:#7fd6b2}
+.sc-stat.neg{background:rgba(224,90,90,.12);color:#fb7185}
+/* escenarios */
+.sc-item{border:1px solid var(--border-strong);border-radius:12px;padding:12px;margin-bottom:10px;background:rgba(9,14,24,.35)}
+.sc-item .top{display:flex;gap:8px;align-items:center;margin-bottom:9px}
+.sc-num{font-size:11px;font-weight:800;color:#5aa7e0;background:rgba(90,167,224,.12);border-radius:7px;padding:4px 8px;flex:none}
+.sc-item textarea{min-height:76px}
+.lv-item{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.lv-item input,.lv-item select{flex:1;min-width:0}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}/* ---------- preview (look del widget flotante) ---------- */
+.pmw{width:340px;background:#0d1420;border:1px solid rgba(148,163,184,.2);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.5);font-size:13px}
+.pmw-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px}
+.pmw-head h4{margin:0;font-size:15px;font-weight:800;color:#fff;font-family:'Outfit',sans-serif}
+.pmw-sub{color:#8a92a6;font-size:11.5px;margin-top:2px}
+.pmw-pref{background:rgba(87,184,148,.12);color:#7fd6b2;border:0;border-radius:99px;padding:4px 10px;font-size:10.5px;font-weight:700;cursor:default}
+.pmw-ctx{color:#9aa4b8;font-size:11.5px;line-height:1.45;margin:6px 0 2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pmw-tabs{display:flex;background:rgba(148,163,184,.07);border-radius:11px;padding:3px;margin:10px 0}
+.pmw-tab{flex:1;padding:7px;border-radius:8px;border:0;background:transparent;color:#8a92a6;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.pmw-tab.on{background:#1b2436;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pmw-sc{border:1px solid rgba(148,163,184,.1);border-left:3px solid transparent;border-radius:12px;padding:11px 12px;margin-bottom:8px;cursor:pointer;background:rgba(148,163,184,.02)}
+.pmw-sc.on{border-left-color:#f5c451;background:rgba(245,196,81,.05)}
+.pmw-sc .r1{display:flex;align-items:center;gap:8px}
+.pmw-sc .e{font-size:10.5px;font-weight:800;color:#5aa7e0;background:rgba(90,167,224,.14);border-radius:6px;padding:3px 7px;flex:none}
+.pmw-sc .t{font-weight:700;font-size:13px;color:#fff;flex:1}
+.pmw-sc .dir{font-size:9.5px;font-weight:800;border-radius:6px;padding:3px 8px;flex:none}
+.dir-LONG{color:#7fd6b2;background:rgba(87,184,148,.14)}
+.dir-SHORT{color:#fb7185;background:rgba(251,113,133,.14)}
+.dir-ANY{color:#8a92a6;background:rgba(148,163,184,.12)}
+.pmw-sc .entryrow{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 6px;padding-bottom:7px;border-bottom:1px solid rgba(148,163,184,.12)}
+.pmw-sc .entrylbl{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:#8a92a6;font-weight:700}
+.pmw-sc .entryval{font-size:15px;font-weight:800;color:#fff}
+.pmw-sc .cond{display:flex;gap:8px;margin-bottom:5px}
+.pmw-sc .clbl{flex:0 0 52px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#8a92a6;font-weight:700;padding-top:2px}
+.pmw-sc .ctxt{color:#c7cdd9;font-size:12px;line-height:1.45}
+.pmw-sc .texto{color:#c7cdd9;font-size:12.5px;line-height:1.55;margin-top:7px;white-space:pre-wrap}
+.pmw-lv{display:flex;align-items:center;gap:9px;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,.08)}
+.pmw-lv .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pmw-lv .lab{flex:1;font-size:12.5px;color:#e8ecf4;font-weight:600}
+.pmw-lv .note{font-size:11px;color:#8a92a6}
+.pmw-lv .prc{font-size:13px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.pmw-watch{background:rgba(90,167,224,.1);border-radius:10px;padding:9px 11px;margin-top:10px;font-size:12px;color:#bcd8f0;line-height:1.45}
+.pmw-watch b{color:#7fb8e0}
+.pmw-empty{color:#8a92a6;font-size:12.5px;text-align:center;padding:18px 6px}
+.kind-VAH{background:#57b894}.kind-VAL{background:#e05a5a}.kind-POC{background:#f5c451}
+.kind-PARED{background:#a98ef5}.kind-NIVEL{background:#5aa7e0}.kind-OTRA{background:#8a92a6}
+{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div>
+    <h2><em>Premarket</em> · plan del día</h2>
+    <p>Tu análisis de cada mañana, guardado como los trades. Al guardarlo, el widget flotante se actualiza solo.</p>
+  </div>
+  <div class="pm-head-btns">
+    <button class="btn btn-sm" id="btn-base-last" title="Copia los escenarios y niveles de tu último plan"><i class="fas fa-copy"></i> Usar último plan</button>
+    <button class="btn btn-sm" id="btn-desktop-w"><i class="fas fa-display"></i> Widget escritorio</button>
+  </div>
+</div>
+
+<div class="plan-chips" id="plan-chips"></div>
+
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start">
+  <!-- ================= EDITOR ================= -->
+  <div>
+    <div class="editor-card">
+      <h3>1 · Sesión <span class="hint">fecha y a qué le juegas hoy</span></h3>
+      <div class="frow">
+        <div><label class="flabel">Fecha</label><input type="date" id="p-date"></div>
+        <div><label class="flabel">Símbolo</label><input type="text" id="p-symbol" placeholder="NQ" list="symbols-list"><datalist id="symbols-list"><option>NQ</option><option>MNQ</option><option>ES</option><option>MES</option></datalist></div>
+      </div>
+      <label class="flabel">Sesgo (chip del widget)</label>
+      <div class="chip-row" id="bias-chips">
+        <button class="pick" data-v="Prefiero compras">Prefiero compras</button>
+        <button class="pick" data-v="Prefiero ventas">Prefiero ventas</button>
+        <button class="pick" data-v="Sin sesgo claro">Sin sesgo claro</button>
+      </div>
+      <input type="text" id="p-preferred" placeholder="…o escribe tu propio sesgo" style="margin-bottom:10px">
+      <label class="flabel">Contexto y lectura (gamma, volumen, noticias…)</label>
+      <textarea id="p-contexto" placeholder="Gama negativa bajo el G-Flip 28.013 y bajo VWAP… Venimos de caída fuerte, estamos en el VAL mensual. Warsh 12:00 NY."></textarea>
+    </div>
+
+    <div class="editor-card">
+      <h3>2 · Escenarios <span class="hint">E1, E2… con texto libre, como los escribes</span></h3>
+      <div id="sc-list"></div>
+      <div class="btn-row"><button class="btn btn-sm" id="btn-add-sc"><i class="fas fa-plus"></i> Añadir escenario</button></div>
+    </div>
+
+    <div class="editor-card">
+      <h3>3 · Niveles clave <span class="hint">opcional — VAH, VAL, POC, paredes…</span></h3>
+      <div id="lv-list"></div>
+      <div class="btn-row"><button class="btn btn-sm" id="btn-add-lv"><i class="fas fa-plus"></i> Añadir nivel</button></div>
+    </div>
+
+    <div class="editor-card">
+      <h3>4 · Capturas <span class="hint">tu gráfico premarket — pega con Ctrl+V o elige archivo</span></h3>
+      <div id="shot-preview" class="shot-grid"></div>
+      <div class="btn-row"><button class="btn btn-sm" id="btn-add-shot"><i class="fas fa-image"></i> Añadir captura</button></div>
+    </div>
+
+    <div class="editor-card">
+      <h3>5 · Watch <span class="hint">a qué le pones ojo durante la sesión</span></h3>
+      <textarea id="p-watch" placeholder="Si 27.714 se acepta o rechaza al abrir, y la reacción en 27.770-27.800. Ojo con Warsh 12:00 NY: reducir tamaño."></textarea>
+    </div>
+
+    <div class="btn-row" style="margin-bottom:30px">
+      <button class="btn" id="btn-save-plan"><i class="fas fa-floppy-disk"></i> Guardar plan (widget listo)</button>
+      <button class="btn btn-sm" id="btn-new-plan"><i class="fas fa-file"></i> Nuevo</button>
+      <button class="btn btn-sm btn-danger" id="btn-del-plan"><i class="fas fa-trash"></i> Eliminar</button>
+    </div>
+  </div>
+
+  <!-- ================= PREVIEW ================= -->
+  <div style="position:sticky;top:16px">
+    <p style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-faint);font-weight:700;margin:0 0 8px">Vista previa (así queda en el widget)</p>
+    <div class="pmw" id="pmw-preview"></div>
+  </div>
+</div>
+
+<script>
+const esc = s => (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const DIR_LBL = {LONG:'Compras', SHORT:'Ventas', ANY:'Cualquiera'};
+let PLANS = [];          // resumen [{id,date,symbol}]
+let PLAN = null;         // plan cargado {…}
+let SCEN = [];           // escenarios del editor
+let LEVS = [];           // niveles del editor
+let SHOTS = [];          // capturas del grafico
+
+function todayISO(){
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+function fmtDate(iso){
+  if (!iso) return '—';
+  const [y,m,d] = iso.split('-').map(Number);
+  const dias = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const mes = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  return `${dias[new Date(y,m-1,d).getDay()]} ${d} ${mes[m-1]}`;
+}
+
+function loadPlans(selId){
+  fetch('/api/premarket').then(r => r.json()).then(l => {
+    PLANS = l || [];
+    $('#plan-chips').innerHTML = (PLANS.length ? PLANS.map(p =>
+      `<button class="plan-chip${p.id === selId ? ' on' : ''}" data-pid="${p.id}">${fmtDate(p.date)} · ${esc(p.symbol || 'NQ')}</button>`).join('')
+      : '<span style="color:var(--txt-faint);font-size:12.5px">Aún no hay planes guardados.</span>');
+    $$('#plan-chips .plan-chip').forEach(b => b.onclick = () => openPlan(+b.dataset.pid));
+  });
+}
+
+/* escenarios viejos (si/entonces) se leen como un solo texto */
+function scenText(s){
+  if (s.texto) return s.texto;
+  return [s.si, s.entonces].filter(Boolean).join('\n');
+}
+
+function openPlan(id){
+  fetch('/api/premarket/' + id).then(r => r.json()).then(p => {
+    PLAN = p;
+    SCEN = (p.scenarios || []).map(s => ({title: s.title || '', dir: s.dir || 'ANY', entry: s.entry || '', texto: scenText(s), si: '', entonces: ''}));
+    LEVS = [...(p.levels || [])];
+    SHOTS = [...(p.screenshots || [])];
+    $('#p-date').value = p.date || '';
+    $('#p-symbol').value = p.symbol || '';
+    $('#p-preferred').value = p.preferred || '';
+    $('#p-contexto').value = p.contexto || '';
+    $('#p-watch').value = p.watch || '';
+    renderEditor(); renderShots(); renderPreview();
+    $$('#plan-chips .plan-chip').forEach(b => b.classList.toggle('on', +b.dataset.pid === id));
+  });
+}
+
+function newPlan(){
+  PLAN = null; SCEN = [{title:'', dir:'ANY', entry:'', texto:'', si:'', entonces:''}]; LEVS = []; SHOTS = [];
+  $('#p-date').value = todayISO();
+  $('#p-symbol').value = 'NQ'; $('#p-preferred').value = ''; $('#p-contexto').value = ''; $('#p-watch').value = '';
+  renderEditor(); renderShots(); renderPreview();
+  $$('#plan-chips .plan-chip').forEach(b => b.classList.remove('on'));
+  $('#p-contexto').focus();
+}
+
+/* ---------- chips de sesgo ---------- */
+function bindBias(){
+  $$('#bias-chips .pick').forEach(b => b.onclick = () => {
+    $$('#bias-chips .pick').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    $('#p-preferred').value = b.dataset.v;
+    renderPreview();
+  });
+}
+function syncBiasChips(){
+  const v = $('#p-preferred').value.trim().toLowerCase();
+  $$('#bias-chips .pick').forEach(b => b.classList.toggle('on', b.dataset.v.toLowerCase() === v));
+}
+
+function renderEditor(){
+  $('#sc-list').innerHTML = SCEN.map((s, i) => `
+    <div class="sc-item">
+      <div class="top">
+        <span class="sc-num">E${i+1}</span>
+        <input type="text" data-si="${i}" data-f="title" value="${esc(s.title)}" placeholder="Setup: CONTINUACIÓN, BREAK AND RETEST…" list="setups-datalist" style="flex:1;text-transform:uppercase">
+        <span class="sc-stat" data-stat="${i}"></span>
+        <button class="btn btn-sm" data-sc-del="${i}" title="Quitar"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="chip-row" style="margin-bottom:8px">
+        ${['LONG','SHORT','ANY'].map(d => `<button class="pick${s.dir === d ? (' on' + (d === 'LONG' ? ' buy' : d === 'SHORT' ? ' sell' : '')) : ''}" data-si="${i}" data-dir="${d}">${DIR_LBL[d]}</button>`).join('')}
+        <input type="text" data-si="${i}" data-f="entry" value="${esc(s.entry)}" placeholder="Entry ideal (opcional) · 27.700" style="width:200px;margin-left:auto">
+      </div>
+      <textarea data-si="${i}" data-f="texto" placeholder="Reingreso efectivo y aceptación sobre 27.700-27.714. Long hacia la zona semanal 27.770-27.800…">${esc(s.texto)}</textarea>
+    </div>`).join('') || '<p style="color:var(--txt-faint);font-size:12.5px">Sin escenarios. Escribe al menos el E1.</p>';
+
+  $$('#sc-list [data-si]').forEach(el => {
+    if (el.dataset.dir){
+      el.onclick = () => { SCEN[+el.dataset.si].dir = el.dataset.dir; renderEditor(); renderPreview(); };
+      return;
+    }
+    el.oninput = el.onchange = () => {
+      SCEN[+el.dataset.si][el.dataset.f] = el.value;
+      renderPreview();
+      if (el.dataset.f === 'title') updateScStats();
+    };
+  });
+  $$('#sc-list [data-sc-del]').forEach(b => b.onclick = () => { SCEN.splice(+b.dataset.scDel, 1); renderEditor(); renderPreview(); });
+
+  $('#lv-list').innerHTML = LEVS.map((l, i) => `
+    <div class="lv-item">
+      <select data-li="${i}" data-f="kind" style="flex:0 0 92px">
+        ${['vah','val','poc','pared','nivel','otra'].map(k => `<option value="${k}"${l.kind === k ? ' selected' : ''}>${k.toUpperCase()}</option>`).join('')}
+      </select>
+      <input type="text" data-li="${i}" data-f="label" value="${esc(l.label)}" placeholder="PWK VAL / Put Wall…">
+      <input type="text" data-li="${i}" data-f="price" value="${esc(l.price)}" placeholder="27.845" style="max-width:110px">
+      <button class="btn btn-sm btn-danger" data-lv-del="${i}"><i class="fas fa-xmark"></i></button>
+    </div>`).join('') || '<p style="color:var(--txt-faint);font-size:12.5px">Sin niveles. Añade VAH, VAL, POC, paredes…</p>';
+  $$('#lv-list [data-li]').forEach(el => el.oninput = el.onchange = () => {
+    LEVS[+el.dataset.li][el.dataset.f] = el.value; renderPreview();
+  });
+  $$('#lv-list [data-lv-del]').forEach(b => b.onclick = () => { LEVS.splice(+b.dataset.lvDel, 1); renderEditor(); renderPreview(); });
+  updateScStats();
+}
+
+/* ---------- estadisticas por setup (de tu Trade Log) ---------- */
+let TRADES = [];   // [{setup, pnl}]
+function scenStat(title){
+  const key = (title || '').trim().toUpperCase();
+  if (!key) return null;
+  const ts = TRADES.filter(t => (t.setup || '').trim().toUpperCase() === key);
+  if (!ts.length) return null;
+  const pnl = ts.reduce((a, t) => a + (t.pnl || 0), 0);
+  return { n: ts.length, pnl };
+}
+function updateScStats(){
+  SCEN.forEach((s, i) => {
+    const el = document.querySelector(`.sc-stat[data-stat="${i}"]`);
+    if (!el) return;
+    const st = scenStat(s.title);
+    if (!st){ el.textContent = ''; el.className = 'sc-stat'; return; }
+    const sign = st.pnl > 0 ? '+' : st.pnl < 0 ? '-' : '';
+    el.textContent = `${st.n} trade${st.n > 1 ? 's' : ''} · ${sign}$${Math.abs(st.pnl).toLocaleString('en-US', {maximumFractionDigits: 2})}`;
+    el.className = 'sc-stat' + (st.pnl > 0 ? ' pos' : st.pnl < 0 ? ' neg' : '');
+  });
+}
+
+/* ---------- preview idéntica al widget flotante (tarjetas detalladas) ---------- */
+function scenBody(s){
+  const txt = (s.texto || [s.si, s.entonces].filter(Boolean).join('\n')).trim();
+  return txt ? `<div class="texto">${esc(txt)}</div>` : '';
+}
+function renderPreview(){
+  const date = $('#p-date').value, symbol = $('#p-symbol').value;
+  const pref = $('#p-preferred').value, watch = $('#p-watch').value;
+  const active = PLAN ? PLAN.active_idx : null;
+  const scHtml = SCEN.length ? SCEN.map((s, i) => `
+    <div class="pmw-sc${i === active ? ' on' : ''}">
+      <div class="r1"><span class="e">E${i+1}</span>${s.title ? `<span class="t">${esc(s.title)}</span>` : ''}<span class="dir dir-${esc(s.dir || 'ANY')}">${DIR_LBL[s.dir || 'ANY'] || s.dir}</span></div>
+      ${s.entry ? `<div class="entryrow"><span class="entrylbl">Entry ideal</span><span class="entryval">${esc(s.entry)}</span></div>` : ''}
+      ${scenBody(s)}
+    </div>`).join('') : '<div class="pmw-empty">Sin escenarios todavía — escríbelos a la izquierda.</div>';
+  const KCLS = {vah:'kind-VAH', val:'kind-VAL', poc:'kind-POC', pared:'kind-PARED', nivel:'kind-NIVEL', otra:'kind-OTRA'};
+  const lvHtml = LEVS.length ? LEVS.map(l => `
+    <div class="pmw-lv">
+      <span class="dot ${KCLS[(l.kind || 'nivel').toLowerCase()] || 'kind-NIVEL'}"></span>
+      <span class="lab">${esc(l.label)}</span>
+      <span class="prc">${esc(l.price)}</span>
+    </div>`).join('') : '<div class="pmw-empty">Sin niveles clave.</div>';
+  $('#pmw-preview').innerHTML = `
+    <div class="pmw-head"><h4>Premarket</h4>${pref ? `<span class="pmw-pref">${esc(pref)}</span>` : ''}</div>
+    <div class="pmw-sub">${fmtDate(date)} · ${esc(symbol || 'NQ')}</div>
+    <div class="pmw-tabs"><button class="pmw-tab on">Escenarios</button><button class="pmw-tab">Niveles clave</button></div>
+    ${scHtml}${lvHtml}
+    ${watch ? `<div class="pmw-watch"><b>Watch</b> · ${esc(watch)}</div>` : ''}`;
+}
+
+/* ---------- capturas del grafico ---------- */
+function renderShots(){
+  $('#shot-preview').innerHTML = SHOTS.length
+    ? `<div class="shot-grid">${SHOTS.map((u, i) => `
+        <span class="shot-item">
+          <img src="${u}" onclick="openImage('${u}')">
+          <button type="button" class="shot-x" data-i="${i}" title="Quitar"><i class="fas fa-xmark"></i></button>
+        </span>`).join('')}</div>`
+    : '<span style="color:var(--txt-faint);font-size:12.5px">Sin capturas — pega con Ctrl+V o añade un archivo</span>';
+  $$('#shot-preview .shot-x').forEach(b => b.onclick = () => { SHOTS.splice(+b.dataset.i, 1); renderShots(); renderPreview(); });
+}
+/* pegar captura desde el portapapeles (hook global de base.html) */
+window.onPasteImage = url => {
+  SHOTS.push(url); renderShots(); renderPreview();
+  showToast('Captura pegada en el plan ✓');
+};
+
+/* ---------- todo el wiring en DOMContentLoaded (el $ de base.html va despues) ---------- */
+window.addEventListener('DOMContentLoaded', () => {
+  $('#btn-desktop-w').onclick = async () => {
+    try {
+      const j = await (await fetch('/api/widget/open', {method:'POST'})).json();
+      showToast(j.success ? 'Ventana de escritorio abierta — flota sobre cualquier app' : (j.error || 'No se pudo abrir'), !j.success);
+    } catch { showToast('No se pudo abrir el widget de escritorio', true); }
+  };
+  bindBias();
+
+  $('#btn-add-sc').onclick = () => { SCEN.push({title:'', dir:'ANY', entry:'', texto:'', si:'', entonces:''}); renderEditor(); renderPreview(); };
+  $('#btn-add-lv').onclick = () => { LEVS.push({kind:'nivel', label:'', price:'', note:''}); renderEditor(); renderPreview(); };
+  $('#btn-add-shot').onclick = () => pickUpload(url => { SHOTS.push(url); renderShots(); renderPreview(); });
+  $('#btn-new-plan').onclick = newPlan;
+  $('#p-preferred').oninput = syncBiasChips;
+
+  $('#btn-base-last').onclick = async () => {
+    if (!PLANS.length){ showToast('No hay planes anteriores', true); return; }
+    openPlan(PLANS[0].id);                       // carga el mas reciente
+    setTimeout(() => { PLAN = null; $('#p-date').value = todayISO(); renderPreview();
+      $$('#plan-chips .plan-chip').forEach(b => b.classList.remove('on'));
+      showToast('Último plan cargado como base — cambia lo que quieras y guarda'); }, 600);
+  };
+
+  $('#btn-save-plan').onclick = async () => {
+    if (!$('#p-date').value){ showToast('Elige la fecha del plan', true); return; }
+    const payload = {
+      date: $('#p-date').value, symbol: $('#p-symbol').value,
+      preferred: $('#p-preferred').value, contexto: $('#p-contexto').value, watch: $('#p-watch').value,
+      scenarios: SCEN, levels: LEVS, screenshots: SHOTS,
+    };
+    const url = PLAN ? '/api/premarket/' + PLAN.id : '/api/premarket/add';
+    const method = PLAN ? 'PUT' : 'POST';
+    const j = await (await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
+    if (j.success){
+      showToast(PLAN ? 'Plan actualizado — el widget se refresca solo' : 'Plan guardado ✓ — el widget ya muestra tu análisis');
+      if (!PLAN) PLAN = {id: j.id};
+      openPlan(PLAN.id);
+      loadPlans(PLAN.id);
+    } else showToast(j.error || 'Error al guardar', true);
+  };
+
+  $('#btn-del-plan').onclick = async () => {
+    if (!PLAN){ showToast('No hay plan cargado', true); return; }
+    if (!confirm('¿Eliminar este plan premarket?')) return;
+    const j = await (await fetch('/api/premarket/' + PLAN.id, {method:'DELETE'})).json();
+    if (j.success){ showToast('Plan eliminado'); PLAN = null; newPlan(); loadPlans(); }
+    else showToast(j.error || 'Error', true);
+  };
+
+  /* init: plan de hoy si existe; si no, formulario fresco de hoy */
+  fetch('/api/options').then(r => r.json()).then(o => {
+    const setups = (o.setups || []).map(x => typeof x === 'string' ? x : x.name).filter(Boolean);
+    let dl = $('#setups-datalist');
+    if (!dl){
+      dl = document.createElement('datalist'); dl.id = 'setups-datalist';
+      document.body.appendChild(dl);
+    }
+    dl.innerHTML = setups.map(n => `<option value="${esc(n.toUpperCase())}">`).join('');
+  }).catch(() => {});
+  fetch('/api/trades').then(r => r.json()).then(ts => {
+    TRADES = ts || [];
+    updateScStats();
+  }).catch(() => {});
+  fetch('/api/premarket/today').then(r => r.json()).then(j => {
+    if (j.is_today && j.plan) openPlan(j.plan.id);
+    else newPlan();
+  }).catch(() => newPlan());
+  loadPlans();
+});
+</script>
+{% endblock %}

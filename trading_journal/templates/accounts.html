@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Cuentas · GexJournal{% endblock %}
+
+{% block extra_css %}
+.tabs{display:flex;gap:6px;margin-bottom:18px}
+.stat{font-size:23px;font-weight:800;font-family:'Outfit';}
+.conn-banner{border-radius:14px;border:1px solid var(--border-strong);padding:18px 20px;
+  background:linear-gradient(135deg,rgba(245,196,81,.07),rgba(217,154,43,.05));margin-bottom:18px}
+.step-dot{width:26px;height:26px;border-radius:50%;background:rgba(245,196,81,.14);color:var(--mint-hi);
+  display:inline-grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div>
+    <h2>Mis <em>Cuentas</em></h2>
+    <p>Evaluaciones, funded y payout de tus props — conectadas a tu login de Tradovate.</p>
+  </div>
+  <div class="chips">
+    <button class="btn" id="btn-sync"><i class="fas fa-rotate"></i> Sincronizar</button>
+    <button class="btn btn-primary" id="btn-new-account"><i class="fas fa-plus"></i> Añadir cuenta</button>
+  </div>
+</div>
+
+<!-- ====== CONEXION TRADOVATE (metologia DT) ====== -->
+<div class="conn-banner">
+  <h3 style="font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center">
+    <i class="fas fa-link" style="color:var(--mint-hi)"></i>
+    Conexión Tradovate / Lucid <span id="conn-state" class="badge b-dim">sin conectar</span>
+  </h3>
+  <p style="color:var(--txt-dim);font-size:13px;margin:10px 0 14px">
+    Igual que DT Terminal: <b>solo lectura</b>. GexJournal usa tu login de Tradovate (donde viven tus cuentas de
+    Lucid/NinjaTrader) para leer cuentas y fills. Nunca envía órdenes.
+  </p>
+
+  <!-- PASO 1: credenciales -->
+  <div id="step1">
+    <div style="display:flex;gap:10px;margin-bottom:12px"><span class="step-dot">1</span>
+      <label style="font-size:13px;font-weight:600;align-self:center">Inicia sesión en Tradovate</label></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end">
+      <div class="fld"><label>Usuario Tradovate</label><input id="tv-user" autocomplete="off" placeholder="tu@email o usuario"></div>
+      <div class="fld"><label>Contraseña</label><input id="tv-pass" type="password" autocomplete="off"></div>
+      <div class="fld"><label>Entorno</label>
+        <select id="tv-env"><option value="demo" selected>Demo (evaluación/prop)</option><option value="live">Live</option></select>
+      </div>
+      <button class="btn" id="btn-connect"><i class="fas fa-right-to-bracket"></i> Conectar</button>
+    </div>
+    <div class="fld" style="margin-top:10px;max-width:340px">
+      <label>Firm (se guarda junto a la conexión)</label>
+      <input id="tv-firm" placeholder="Lucid Trading" value="Lucid Trading">
+    </div>
+    <details style="margin-top:10px;color:var(--txt-dim);font-size:12.5px">
+      <summary style="cursor:pointer">Clave de API de Tradovate (opcional — solo si Tradovate la exige)</summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px">
+        <div class="fld"><label>ID de API (cid)</label><input id="tv-cid" inputmode="numeric" placeholder="p. ej. 8"></div>
+        <div class="fld"><label>Secret de API</label><input id="tv-sec" autocomplete="off" placeholder="xxxxx-xxxx-..."></div>
+      </div>
+    </details>
+  </div>
+
+  <!-- PASO 2: elegir cuentas -->
+  <div id="step2" style="display:none;margin-top:16px">
+    <div style="display:flex;gap:10px;margin-bottom:12px"><span class="step-dot">2</span>
+      <label style="font-size:13px;font-weight:600;align-self:center">Elige las cuentas a sincronizar</label></div>
+    <div id="tv-accounts" style="display:grid;gap:6px;margin-bottom:12px"></div>
+    <button class="btn btn-primary" id="btn-link"><i class="fas fa-link"></i> Vincular cuentas</button>
+  </div>
+</div>
+
+<!-- ====== EDITOR / NUEVA CUENTA ====== -->
+<div class="card" id="editor" style="display:none;margin-bottom:18px">
+  <h3><i class="fas fa-wallet"></i> Nueva cuenta manual</h3>
+  <div class="grid-form" style="grid-template-columns:1fr .6fr 1fr .8fr .8fr">
+    <div class="fld"><label>Nombre</label><input id="a-name" placeholder="Ej: Lucid Flex 25k #1"></div>
+    <div class="fld"><label>Tipo</label>
+      <select id="a-cat"><option value="prop">Prop</option><option value="live">En vivo</option>
+        <option value="forward_test">Forward Test</option><option value="paper">Test</option></select>
+    </div>
+    <div class="fld"><label>Firm / broker</label><input id="a-firm" placeholder="Lucid Trading"></div>
+    <div class="fld"><label>Saldo actual</label><input id="a-balance" type="number" step="0.01"></div>
+    <div class="fld"><label>Saldo inicial</label><input id="a-init" type="number" step="0.01"></div>
+  </div>
+  <div style="margin-top:14px"><button class="btn btn-primary" id="btn-save-account">Guardar</button></div>
+</div>
+
+<!-- ====== TABS ====== -->
+<div class="tabs" role="tablist">
+  <button class="chip on" data-tab="todas">Todas</button>
+  <button class="chip" data-tab="live">En vivo</button>
+  <button class="chip" data-tab="prop">Prop</button>
+  <button class="chip" data-tab="forward_test">Forward Test</button>
+  <button class="chip" data-tab="paper">Test</button>
+  <button class="chip" data-tab="payouts">Payouts</button>
+</div>
+
+<section id="tab-cuentas"><div id="cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px"></div></section>
+
+<!-- ====== PAYOUTS ====== -->
+<section id="tab-payouts" style="display:none">
+  <div class="card" style="margin-bottom:14px">
+    <h3><i class="fas fa-cash-register"></i> Registrar payout</h3>
+    <div style="display:grid;grid-template-columns:1fr .5fr .6fr auto;gap:10px;align-items:end">
+      <div class="fld"><label>Cuenta</label><select id="pay-account"></select></div>
+      <div class="fld"><label>Monto</label><input id="pay-amount" type="number" step="0.01"></div>
+      <div class="fld"><label>Fecha</label><input id="pay-date" type="date"></div>
+      <button class="btn btn-primary" id="btn-save-payout"><i class="fas fa-check"></i> Guardar</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden"><div id="payout-tbl" style="overflow-x:auto"></div></div>
+</section>
+{% endblock %}
+
+{% block page_js %}
+<script>
+let DATA = {accounts: [], payouts: [], connections: []};
+let TAB = 'todas';
+let TV_LIST = [];           // cuentas devueltas por la conexion, para el paso 2
+
+const esc = s => (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt = v => Number(v ?? 0).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+/* tabs */
+$$('.tabs .chip').forEach(t => t.onclick = () => {
+  $$('.tabs .chip').forEach(x => x.classList.toggle('on', x === t));
+  TAB = t.dataset.tab;
+  $('#tab-cuentas').style.display = TAB === 'payouts' ? 'none' : '';
+  $('#tab-payouts').style.display = TAB === 'payouts' ? '' : 'none';
+  renderPayouts();
+});
+
+/* ---------- cuentas ---------- */
+const CAT_TXT = {live:'EN VIVO', prop:'PROP', forward_test:'FORWARD', paper:'TEST'};
+const CAT_CLS = {live:'b-win', prop:'b-amber', forward_test:'b-info', paper:'b-dim'};
+
+function renderCards(){
+  const list = DATA.accounts.filter(a => TAB === 'todas' || a.category === TAB);
+  $('#cards').innerHTML = list.length ? list.map(a => {
+    const b = Number(a.balance ?? 0), init = Number(a.initial_balance ?? 0);
+    const diff = init ? b - init : null;
+    return `<div class="card" style="padding:16px 18px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong style="font-size:15px">${esc(a.name)}</strong>
+        <span class="badge ${CAT_CLS[a.category] || 'b-dim'}">${CAT_TXT[a.category] || esc(a.category)}</span>
+      </div>
+      <div style="color:var(--txt-dim);font-size:12.5px;margin-top:2px">${esc(a.firm_broker || '')}
+        ${a.environment === 'demo' ? '· demo' : a.environment === 'live' ? '· live' : ''}
+        ${a.is_synced ? ' <i class="fas fa-rotate" style="color:var(--mint-hi)" title="sincronizada"></i>' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 2px">
+        <span class="num stat">${fmt(b)}</span>
+        ${diff !== null && Math.abs(diff) > 0.005 ? `<span class="num" style="color:${diff >= 0 ? 'var(--mint-hi)' : 'var(--red)'};font-weight:700">
+          ${diff > 0 ? '+' : ''}${fmt(diff)}</span>` : ''}
+      </div>
+      <div class="num" style="color:var(--txt-faint);font-size:12px">ticket ${esc(a.external_id || '—')}</div>
+      <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+        <button class="btn btn-sm" data-payout="${a.id}"><i class="fas fa-cash-register"></i> Payout</button>
+        <button class="btn btn-sm btn-danger" data-del="${a.id}"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="card"><div class="empty"><i class="fas fa-wallet"></i>
+    <p>No hay cuentas en esta categoría. Añade una manualmente o conecta Tradovate arriba.</p></div></div>`;
+  $$('[data-del]').forEach(b => b.onclick = () => delAccount(b.dataset.del));
+  $$('[data-payout]').forEach(b => b.onclick = () => prefillPayout(b.dataset.payout));
+}
+
+/* ---------- payouts ---------- */
+function prefillPayout(aid){
+  document.querySelector('.tabs .chip[data-tab="payouts"]').click();
+  $('#pay-account').value = aid;
+  $('#pay-amount').focus();
+}
+function renderPayouts(){
+  const se = $('#pay-account');
+  se.innerHTML = DATA.accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  const rows = DATA.payouts.map(p => {
+    const a = DATA.accounts.find(x => x.id === p.account_id);
+    return `<tr>
+      <td class="num" style="color:var(--txt-dim)">${esc(p.paid_at)}</td>
+      <td><strong>${esc(a ? a.name : ('#' + p.account_id))}</strong></td>
+      <td class="r num" style="color:var(--mint-hi);font-weight:700">${fmt(p.amount)}</td>
+      <td><span class="badge b-dim">${esc((p.status || '').toUpperCase())}</span></td>
+      <td style="color:var(--txt-faint)">${esc(p.notes || '')}</td>
+    </tr>`;
+  });
+  $('#payout-tbl').innerHTML = `<table class="tbl"><thead><tr>
+      <th>Fecha</th><th>Cuenta</th><th class="r">Monto</th><th>Estado</th><th>Notas</th>
+    </tr></thead><tbody>
+    ${rows.length ? rows.join('') : `<tr><td colspan="5"><div class="empty"><i class="fas fa-cash-register"></i><p>Sin payouts registrados todavía.</p></div></td></tr>`}
+    </tbody></table>`;
+}
+
+/* ---------- conexion Tradovate ---------- */
+function renderConn(){
+  const c = DATA.connections[0];
+  $('#conn-state').textContent = c ? (c.status === 'connected' ? 'conectada · ' + c.environment : 'error') : 'sin conectar';
+  $('#conn-state').className = 'badge ' + (c && c.status === 'connected' ? 'b-win' : 'b-dim');
+  if (c){
+    $('#step2').innerHTML = `<div style="color:var(--txt-dim);font-size:13px">
+      Conectada a <b>${esc(c.firm_name)}</b> (${esc(c.environment)}) · cuentas:
+      <b class="num">${esc(c.account_names || c.account_ids)}</b>
+      ${c.last_sync_at ? ` · último sync ${esc(c.last_sync_at)}` : ' · sin sync todavía'}</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn" id="btn-resync"><i class="fas fa-rotate"></i> Sincronizar ahora</button>
+        <button class="btn btn-danger" id="btn-disconnect"><i class="fas fa-link-slash"></i> Desconectar</button>
+      </div>`;
+    $('#btn-resync').onclick = doSync;
+    $('#btn-disconnect').onclick = async () => {
+      if (!confirm('¿Desconectar y eliminar las cuentas sincronizadas?')) return;
+      const j = await (await fetch(`/api/integrations/tradovate/connections/${c.id}`, {method:'DELETE'})).json();
+      j.success ? showToast('Conexión eliminada') : showToast(j.error || 'Error', true);
+      load();
+    };
+  } else {
+    $('#step2').innerHTML = '';
+  }
+}
+
+$('#btn-connect').onclick = async () => {
+  const user = $('#tv-user').value.trim(), pass = $('#tv-pass').value;
+  if (!user || !pass){ showToast('Completa usuario y contraseña', true); return; }
+  const btn = $('#btn-connect'); btn.disabled = true;
+  try {
+    const res = await fetch('/api/integrations/tradovate/connect', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username:user, password:pass, environment:$('#tv-env').value,
+        api_cid: $('#tv-cid')?.value?.trim() || '', api_sec: $('#tv-sec')?.value || ''}),
+    });
+    const j = await res.json();
+    if (!j.success){ showToast(j.error || 'No se pudo conectar', true); return; }
+    TV_LIST = j.accounts || [];
+    if (!TV_LIST.length){ showToast('El login no devolvió cuentas', true); return; }
+    $('#step2').style.display = 'block';
+    $('#tv-accounts').innerHTML = TV_LIST.map(a => `
+      <label style="display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--border-strong);
+        border-radius:10px;cursor:pointer;font-size:13.5px">
+        <input type="checkbox" data-tva="${a.id}" checked style="accent-color:var(--mint-hi)">
+        <strong>${esc(a.name ?? ('#' + a.id))}</strong>
+        <span style="color:var(--txt-dim);font-size:12.5px">${esc((a.type || '') + (a.spec ? ' · ' + a.spec : ''))}</span>
+        ${a.balance !== undefined && a.balance !== null ? `<span class="num" style="margin-left:auto;color:var(--mint-hi)">${fmt(a.balance)}</span>` : ''}
+      </label>`).join('');
+    showToast(`${TV_LIST.length} cuentas encontradas — elige cuáles sincronizar`);
+  } catch (e) {
+    showToast('Error de red: ' + e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('#btn-link').onclick = async () => {
+  const checked = $$('#tv-accounts input:checked').map(i => i.dataset.tva);
+  if (!checked.length){ showToast('Selecciona al menos una cuenta', true); return; }
+  const names = checked.map(id => (TV_LIST.find(x => String(x.id) === String(id)) || {}).name);
+  const balances = {};
+  checked.forEach(id => { const a = TV_LIST.find(x => String(x.id) === String(id)); balances[id] = a ? a.balance : null; });
+  const j = await (await fetch('/api/integrations/tradovate/link-accounts', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      username: $('#tv-user').value.trim(),
+      password: $('#tv-pass').value,
+      environment: $('#tv-env').value,
+      firm_name: $('#tv-firm').value.trim() || 'Tradovate',
+      api_cid: $('#tv-cid')?.value?.trim() || '',
+      api_sec: $('#tv-sec')?.value || '',
+      account_ids: checked,
+      account_names: names,
+      balances,
+    }),
+  })).json();
+  if (j.success){
+    showToast('Cuentas vinculadas ✓ — haz tu primer Sincronizar');
+    $('#step1').style.display = 'none';
+    load();
+  } else showToast(j.error || 'Error al vincular', true);
+};
+
+/* ---------- sync ---------- */
+async function doSync(){
+  showToast('Sincronizando fills de Tradovate…');
+  const j = await (await fetch('/api/integrations/tradovate/sync', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+  const ok = (j.summary || []).filter(s => !s.error), bad = (j.summary || []).filter(s => s.error);
+  const msg = ok.length
+    ? ok.map(s => `+${s.fills} fills · ${s.orders} órdenes · +${s.trades} trades`).join(' | ')
+    : 'Sin cambios';
+  showToast(msg + (bad.length ? ' · errores: ' + bad.map(s => s.error).join('; ') : ''), !!bad.length);
+  load();
+}
+$('#btn-sync').onclick = doSync;
+
+/* ---------- nueva cuenta ---------- */
+$('#btn-new-account').onclick = () => { $('#editor').style.display = 'block'; $('#a-name').focus(); };
+$('#btn-save-account').onclick = async () => {
+  const j = await (await fetch('/api/accounts/add', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      name: $('#a-name').value, category: $('#a-cat').value,
+      firm_broker: $('#a-firm').value, balance: $('#a-balance').value, initial_balance: $('#a-init').value,
+    }),
+  })).json();
+  if (j.success){ showToast('Cuenta guardada'); $('#editor').style.display = 'none'; load(); }
+  else showToast(j.error || 'Error', true);
+};
+function delAccount(id){
+  const btn = document.querySelector(`[data-del="${id}"]`);
+  const card = btn ? btn.closest('.card') : null;
+  if (card) card.style.display = 'none';   // desaparece de la vista ya
+  undoToast('Cuenta eliminada',
+    () => { if (card) card.style.display = ''; showToast('Cuenta restaurada ✓'); },
+    async () => {
+      const j = await (await fetch(`/api/accounts/${id}`, {method:'DELETE', keepalive:true})).json();
+      if (!j.success) showToast(j.error || 'Error', true);
+      load();
+    });
+}
+
+/* ---------- payout ---------- */
+$('#btn-save-payout').onclick = async () => {
+  if (!$('#pay-account').value){ showToast('Se necesita una cuenta primero', true); return; }
+  const j = await (await fetch('/api/payouts/add', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({account_id: $('#pay-account').value, amount: $('#pay-amount').value, paid_at: $('#pay-date').value}),
+  })).json();
+  if (j.success){ showToast('Payout registrado'); $('#pay-amount').value = ''; load(); }
+  else showToast(j.error || 'Error', true);
+};
+
+/* ---------- load ---------- */
+async function load(){
+  const j = await (await fetch('/api/accounts')).json();
+  DATA = j;
+  $('#pay-date').value = new Date().toISOString().slice(0, 10);
+  renderCards(); renderPayouts(); renderConn();
+}
+
+load();
+</script>
+{% endblock %}

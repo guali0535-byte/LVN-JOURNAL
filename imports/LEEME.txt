@@ -1,0 +1,17 @@
+Esta carpeta es de GexJournal para sincronizar tu cuenta de Lucid (Rithmic).
+
+== Flujo diario (20 segundos) ==
+1) Abre R | Trader Pro y ve a File > Order History.
+2) Elige tu cuenta (ej. YA1J039E) y el dia de hoy; confirma que la seccion
+   "Completed Orders" tenga fills.
+3) Exporta como CSV (icono de exportar) y guarda el archivo en esta carpeta:
+   C:\Users\yoelz\Downloads\GexJournal\imports\
+
+GexJournal esta vigilando esta carpeta: en segundos empareja los fills en
+trades, calcula el PnL (MNQ $2/pt, MES $5/pt, etc.), y los importa al journal.
+Los archivos procesados se mueven a imports\procesados\ (o a imports\errores\
+si algo fallo). Re-importar el mismo archivo no duplica trades.
+
+Si el CSV no tiene columnas de precios, agrega en Add/Remove Columns de
+R|Trader: Buy/Sell, Symbol, Qty Filled, Avg Fill Price, Order Number y
+Update Time antes de exportar.

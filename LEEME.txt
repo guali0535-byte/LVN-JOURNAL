@@ -1,0 +1,19 @@
+GEXJOURNAL - Guia rapida de la carpeta
+======================================
+
+ARRANCAR LA APP
+  Doble clic en:  run.bat   <-  este es el archivo que buscas
+  Se abre http://127.0.0.1:5000 en el navegador.
+
+IMPORTANTE: abre run.bat UNA sola vez. Si ya hay una ventana de
+GexJournal abierta, no abras otra (se mezclan los datos).
+
+ESTRUCTURA
+  run.bat            -> arranca la app (doble clic aqui)
+  trading_journal\   -> codigo de la aplicacion (Flask)
+  trading_journal.db -> base de datos (tus trades y opciones)
+  imports\           -> suelta aqui un CSV y se importa solo
+  csv\               -> CSVs historicos del journal
+  export_notion\     -> export viejo de Notion (notas e imagenes)
+  scripts\           -> utilidades sueltas (check_db, lectores...)
+  README.md          -> detalles del proyecto

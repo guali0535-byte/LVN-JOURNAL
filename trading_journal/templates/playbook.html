@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}Playbook · GexJournal{% endblock %}
+
+{% block extra_css %}
+.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border-strong);padding-bottom:10px}
+.play{display:flex;flex-direction:column;gap:10px;padding:16px;border-left:3px solid var(--mint);border-radius:12px;background:rgba(148,163,184,.045);border-top:1px solid var(--border);border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.play h4{font-size:15.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.play .meta{display:flex;gap:8px;flex-wrap:wrap}
+.rule{color:var(--txt-dim);font-size:13px;white-space:pre-wrap}
+.rule b{color:var(--txt);letter-spacing:.4px;font-size:11px;text-transform:uppercase}
+.guide-item{padding:12px 4px;border-bottom:1px solid var(--border)}
+.guide-item strong{display:flex;gap:8px;align-items:center;font-size:14px}
+.guide-item p{color:var(--txt-dim);font-size:13px;margin-top:4px;padding-left:22px}
+{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div>
+    <h2>Mi <em>Playbook</em></h2>
+    <p>Tus setups con reglas claras, la guía operativa y las preguntas frecuentes.</p>
+  </div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="chip on" data-tab="resumen">Resumen</button>
+  <button class="chip" data-tab="setups">Mis Playbooks</button>
+  <button class="chip" data-tab="guia">Guía</button>
+  <button class="chip" data-tab="faq">FAQ</button>
+</div>
+
+<!-- ============ TAB: RESUMEN ============ -->
+<section id="tab-resumen">
+  <div id="resumen-cards" class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:18px"></div>
+  <div class="card">
+    <h3><i class="fas fa-diagram-project"></i> Tus setups activos</h3>
+    <div id="resumen-setups"></div>
+  </div>
+</section>
+
+<!-- ============ TAB: SETUPS ============ -->
+<section id="tab-setups" style="display:none">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+    <button class="btn btn-primary" id="btn-new-play"><i class="fas fa-plus"></i> Nuevo setup</button>
+  </div>
+  <div class="card" id="editor" style="display:none;margin-bottom:18px">
+    <h3><i class="fas fa-pen"></i> Setup</h3>
+    <div class="grid-form" style="grid-template-columns:1.2fr .8fr .6fr .6fr">
+      <div class="fld"><label>Nombre</label><input id="p-name" placeholder="Ej: NY Open sweep + reclaim"></div>
+      <div class="fld"><label>Mercados</label><input id="p-market" placeholder="MNQ, NQ, MES"></div>
+      <div class="fld"><label>Sesión
+          <button type="button" class="cf-manage-btn" onclick="openOptMgr('sesiones')"><i class="fas fa-sliders"></i> Editar</button></label>
+        <select id="p-session"></select>
+      </div>
+      <div class="fld"><label>Estado</label>
+        <select id="p-status"><option value="pruebas">Pruebas</option><option value="activo">Activo</option><option value="retirado">Retirado</option></select>
+      </div>
+    </div>
+    <div class="fld" style="margin-top:12px"><label>Descripción</label><input id="p-desc" placeholder="La idea del setup en una frase"></div>
+    <div class="grid-form" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px">
+      <div class="fld"><label>Reglas de entrada</label><textarea id="p-entry" rows="4"></textarea></div>
+      <div class="fld"><label>Reglas de salida</label><textarea id="p-exit" rows="4"></textarea></div>
+      <div class="fld"><label>Gestión (Stop/TP/Tamaño)</label><textarea id="p-mgmt" rows="4"></textarea></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="btn-play-shot"><i class="fas fa-image"></i> Añadir captura del setup</button>
+      <span id="play-shot-preview" style="color:var(--txt-faint);font-size:12.5px"></span>
+      <span style="flex:1"></span>
+      <button class="btn btn-primary" id="btn-save-play">Guardar setup</button>
+      <button class="btn" id="btn-cancel-play">Cancelar</button>
+    </div>
+  </div>
+  <div id="plays-list" style="display:grid;gap:14px"></div>
+</section>
+
+<!-- ============ TAB: GUIA ============ -->
+<section id="tab-guia" style="display:none">
+  <div class="card">
+    <h3><i class="fas fa-compass"></i> Guía rápida de tu journal</h3>
+    <div class="guide-item"><strong><i class="fas fa-chart-simple" style="color:var(--mint-hi)"></i> Dashboard</strong>
+      <p>Resumen vivo: P&L, winrate, rachas y curva de equity según el periodo elegido (7D/30D/3M/Todo).</p></div>
+    <div class="guide-item"><strong><i class="fas fa-pen-to-square" style="color:var(--mint-hi)"></i> Entradas</strong>
+      <p>Una entrada por sesión: cómo entraste mentalmente, si respetaste el plan y UNA acción concreta para mañana.</p></div>
+    <div class="guide-item"><strong><i class="fas fa-book" style="color:var(--mint-hi)"></i> Trade Log</strong>
+      <p>Registro de cada trade: símbolo, dirección, sesión, setup, RR y notas. Usa las fases del CSV o el botón Registrar.</p></div>
+    <div class="guide-item"><strong><i class="fas fa-list-check" style="color:var(--mint-hi)"></i> Órdenes</strong>
+      <p>Las ordenes crudas que trae el sync de Tradovate/Lucid. Útil para auditar slippage y comisiones contra las stats.</p></div>
+    <div class="guide-item"><strong><i class="fas fa-wallet" style="color:var(--mint-hi)"></i> Cuentas</strong>
+      <p>Evaluaciones y funded (Lucid, etc.). Conecta tu login de Tradovate una vez y las cuentas + trades llevan el sync cada hora; registra tus payouts para ver la acumulación real.</p></div>
+    <div class="guide-item"><strong><i class="fas fa-file-import" style="color:var(--mint-hi)"></i> Importar CSV</strong>
+      <p>Acepta el CSV del journal (formato Notion), el Order History de R|Trader Pro y también deja archivos en `imports/` para el vigilante automático.</p></div>
+  </div>
+</section>
+
+<!-- ============ TAB: FAQ ============ -->
+<section id="tab-faq" style="display:none">
+  <div class="card">
+    <h3><i class="fas fa-circle-question"></i> Preguntas frecuentes</h3>
+    <div class="guide-item"><strong>¿Cómo conecto mi cuenta de Lucid?</strong>
+      <p>Cuentas → Conexión Tradovate. Usa el login de Tradovate al que están ligadas tus cuentas Lucid (normalmente en modo demo/evaluación). Solo lectura: GexJournal nunca envía órdenes.</p></div>
+    <div class="guide-item"><strong>¿Cada cuánto sincroniza?</strong>
+      <p>Cuando pulses Sincronizar, o cada vez que abras la app el backend tiene el token por una hora (misma cadencia "hourly" que DT Terminal). El sync trae los nuevos fills y los empareja FIFO en trades.</p></div>
+    <div class="guide-item"><strong>¿Puedo tener varias cuentas/props a la vez?</strong>
+      <p>Sí. Cada conexión guarda sus cuentas, y a la hora de sync se leen todas. Las categorías (Live / Prop / Forward / Test) son solo organización.</p></div>
+    <div class="guide-item"><strong>Mis trades importados no coinciden con Lucid…</strong>
+      <p>Emparejamos los fills FIFO por símbolo y usamos el valor del punto estándar (MNQ 2$, NQ 20$, MES 5$, ES 50$, etc.). Si operas menos contratos por fill, revisa.qty. La fuente exacta de fees es el CSV del dashboard de la prop.</p></div>
+    <div class="guide-item"><strong>¿Se guardan mis credenciales?</strong>
+      <p>Se guardan ofuscadas (base64) en tu base SQLite local para poder el sync. Tu journal no sale de tu máquina; cualquier vínculo con el seguro depende de TI.</p></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block page_js %}
+<script>
+let PLAYS = [];
+const esc = s => (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* tabs */
+$$('.tabs .chip').forEach(t => t.onclick = () => {
+  $$('.tabs .chip').forEach(x => x.classList.toggle('on', x === t));
+  ['resumen','setups','guia','faq'].forEach(id => $('#tab-' + id).style.display = (id === t.dataset.tab ? '' : 'none'));
+});
+
+/* ---------- resumen ---------- */
+function renderResumen(){
+  const act = PLAYS.filter(p => p.status === 'activo');
+  const test = PLAYS.filter(p => p.status === 'pruebas');
+  const cards = [
+    {l:'Activos', v:act.length, i:'fa-bolt', c:'b-win'},
+    {l:'En pruebas', v:test.length, i:'fa-flask', c:'b-amber'},
+    {l:'Retirados', v:PLAYS.filter(p => p.status === 'retirado').length, i:'fa-box-archive', c:'b-dim'},
+    {l:'Total setups', v:PLAYS.length, i:'fa-layer-group', c:'b-info'},
+  ];
+  $('#resumen-cards').innerHTML = cards.map(c => `
+    <div class="card" style="padding:16px 18px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="badge ${c.c}"><i class="fas ${c.i}"></i> ${c.l}</span>
+        <strong class="num" style="font-size:24px">${c.v}</strong>
+      </div>
+    </div>`).join('');
+  $('#resumen-setups').innerHTML = act.length
+    ? act.map(p => `<div style="padding:8px 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <i class="fas fa-circle" style="font-size:7px;color:${colorOf(p.color)}"></i>
+        <strong>${esc(p.name)}</strong>
+        <span style="color:var(--txt-dim);font-size:12.5px">${esc(p.market || '')} · ${(p.session || '').toUpperCase()}</span>
+        ${p.description ? `<span style="color:var(--txt-faint);font-size:12.5px">— ${esc(p.description)}</span>` : ''}
+      </div>`).join('')
+    : '<div class="empty"><i class="fas fa-seedling"></i><p>Marca setups como "Activo" cuando en tus notas salgan repetidamente.</p></div>';
+}
+const colorOf = c => ({mint:'#f5c451', violet:'#8b7cf8', amber:'#f6a723', red:'#fb4d5c'}[c] || '#e0a93c');
+
+/* ---------- lista ---------- */
+const STATUS_TXT = {activo:['b-win','ACTIVO'], pruebas:['b-amber','EN PRUEBAS'], retirado:['b-dim','RETIRADO']};
+
+function renderList(){
+  const el = $('#plays-list');
+  if (!PLAYS.length){
+    el.innerHTML = `<div class="empty"><i class="fas fa-book-open"></i>
+      <p>Tu playbook está vacío. Documenta el primer setup: nombre, reglas de entrada/salida y gestión de riesgo.</p></div>`;
+    return;
+  }
+  el.innerHTML = PLAYS.map(p => `
+    <div class="play" style="border-left-color:${colorOf(p.color)}">
+      <h4><i class="fas fa-crosshairs" style="color:${colorOf(p.color)}"></i>
+        ${esc(p.name)}
+        <span class="badge ${(STATUS_TXT[p.status] || ['b-dim','?'])[0]}">${STATUS_TXT[p.status]?.[1] || esc(p.status)}</span>
+      </h4>
+      <div class="meta">
+        ${p.market ? `<span class="badge b-dim">${esc(p.market)}</span>` : ''}
+        ${p.session ? `<span class="badge b-info">${(p.session || '').toUpperCase()}</span>` : ''}
+      </div>
+      ${p.description ? `<p class="rule">${esc(p.description)}</p>` : ''}
+      ${p.entry_rules ? `<p class="rule"><b>Entrada</b><br>${esc(p.entry_rules)}</p>` : ''}
+      ${p.exit_rules ? `<p class="rule"><b>Salida</b><br>${esc(p.exit_rules)}</p>` : ''}
+      ${p.management_rules ? `<p class="rule"><b>Gestión</b><br>${esc(p.management_rules)}</p>` : ''}
+      ${(() => { const shots = p.screenshots && p.screenshots.length ? p.screenshots : (p.screenshot_url ? [p.screenshot_url] : []);
+        return shots.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-self:flex-start">${shots.map(u =>
+          `<img src="${u}" loading="lazy" style="max-width:min(300px,100%);max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border-strong);cursor:zoom-in" onclick="openImage('${u}')">`).join('')}</div>` : ''; })()}
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn btn-sm" data-edit="${p.id}"><i class="fas fa-edit"></i> Editar</button>
+        <button class="btn btn-sm btn-danger" data-del="${p.id}"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+  $$('[data-edit]').forEach(b => b.onclick = () => openEdit(PLAYS.find(x => x.id == b.dataset.edit)));
+  $$('[data-del]').forEach(b => b.onclick = () => del(b.dataset.del));
+}
+
+/* ---------- CRUD ---------- */
+let EDIT = null;
+let SHOTS = [];
+function showPlayShot(){
+  $('#play-shot-preview').innerHTML = SHOTS.length
+    ? `<div class="shot-grid">${SHOTS.map((u, i) => `
+        <span class="shot-item">
+          <img src="${u}" onclick="openImage('${u}')">
+          <button type="button" class="shot-x" data-i="${i}" title="Quitar"><i class="fas fa-xmark"></i></button>
+        </span>`).join('')}</div>`
+    : '<span style="color:var(--txt-faint);font-size:12.5px">Sin capturas — añade una o pega con Ctrl+V</span>';
+  $$('#play-shot-preview .shot-x').forEach(b => b.onclick = () => { SHOTS.splice(+b.dataset.i, 1); showPlayShot(); });
+}
+$('#btn-play-shot').onclick = () => pickUpload(url => { SHOTS.push(url); showPlayShot(); });
+/* pegar captura desde el portapapeles */
+window.onPasteImage = url => {
+  if ($('#editor').style.display !== 'none' && $('#editor').style.display !== ''){
+    SHOTS.push(url); showPlayShot();
+    showToast('Captura pegada en el setup ✓');
+  } else {
+    openForm();
+    SHOTS.push(url); showPlayShot();
+    showToast('Nuevo setup creado con la captura pegada ✓');
+  }
+};
+
+function openForm(){ EDIT = null; SHOTS = []; $('#editor').style.display = 'block';
+  ['p-name','p-market','p-desc','p-entry','p-exit','p-mgmt'].forEach(i => $('#' + i).value = '');
+  $('#p-session').value = 'NEW YORK'; $('#p-status').value = 'pruebas'; showPlayShot();
+  $('#editor').scrollIntoView({behavior:'smooth'}); $('#p-name').focus(); }
+function openEdit(p){ EDIT = p.id; SHOTS = [...(p.screenshots || [])]; $('#editor').style.display = 'block';
+  $('#p-name').value = p.name || ''; $('#p-market').value = p.market || '';
+  $('#p-desc').value = p.description || ''; $('#p-entry').value = p.entry_rules || '';
+  $('#p-exit').value = p.exit_rules || ''; $('#p-mgmt').value = p.management_rules || '';
+  $('#p-session').value = p.session || 'NEW YORK'; $('#p-status').value = p.status || 'pruebas';
+  showPlayShot();
+  $('#editor').scrollIntoView({behavior:'smooth'}); }
+
+$('#btn-new-play').onclick = openForm;
+$('#btn-cancel-play').onclick = () => { $('#editor').style.display = 'none'; EDIT = null; };
+$('#btn-save-play').onclick = async () => {
+  const payload = {
+    name: $('#p-name').value, market: $('#p-market').value, desc: $('#p-desc').value,
+    entry_rules: $('#p-entry').value, exit_rules: $('#p-exit').value,
+    management_rules: $('#p-mgmt').value, session: $('#p-session').value, status: $('#p-status').value,
+    description: $('#p-desc').value, screenshot_url: SHOTS[0] || null,
+    screenshots: SHOTS,
+  };
+  if (!payload.name.trim()){ showToast('El nombre es obligatorio', true); return; }
+  const url = EDIT ? `/api/playbooks/${EDIT}` : '/api/playbooks/add';
+  method = EDIT ? 'PUT' : 'POST';
+  const j = await (await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
+  if (j.success){ showToast(EDIT ? 'Setup actualizado' : 'Setup guardado'); $('#editor').style.display='none'; EDIT=null; load(); }
+  else showToast(j.error || 'Error', true);
+};
+function del(id){
+  const btn = document.querySelector(`[data-del="${id}"]`);
+  const card = btn ? btn.closest('.play') : null;
+  if (card) card.style.display = 'none';   // desaparece de la vista ya
+  undoToast('Setup eliminado',
+    () => { if (card) card.style.display = ''; showToast('Setup restaurado ✓'); },
+    async () => {
+      const j = await (await fetch(`/api/playbooks/${id}`, {method:'DELETE', keepalive:true})).json();
+      if (!j.success) showToast(j.error || 'Error', true);
+      load();
+    });
+}
+
+async function load(){
+  PLAYS = await (await fetch('/api/playbooks')).json();
+  fillSessions();
+  renderList(); renderResumen();
+}
+
+/* sesiones: lista gestionada en la web + las ya usadas en tus setups */
+let SESIONES = [];
+async function fillSessions(){
+  try {
+    const all = await (await fetch('/api/options')).json();
+    SESIONES = all.sesiones || [];
+  } catch {}
+  const used = [...new Set(PLAYS.map(p => (p.session || '').toUpperCase()).filter(Boolean))];
+  const values = [...new Set([...SESIONES.map(s => s.name), ...used])].filter(Boolean);
+  const cur = $('#p-session').value;
+  $('#p-session').innerHTML = values.map(v => `<option value="${v}">${v}</option>`).join('');
+  if (cur && values.includes(cur)) $('#p-session').value = cur;
+}
+document.addEventListener('options-updated', e => { if (e.detail.key === 'sesiones'){ SESIONES = e.detail.list; fillSessions(); } });
+
+load();
+</script>
+{% endblock %}

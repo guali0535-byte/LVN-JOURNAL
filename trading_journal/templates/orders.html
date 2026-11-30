@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Órdenes · GexJournal{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div>
+    <h2>Órdenes <em>ejecutadas</em></h2>
+    <p>Toda orden cruda registrada por el sync (Tradovate/Lucid) o la importación.</p>
+  </div>
+  <div class="chips">
+    <input id="f-symbol" placeholder="Filtrar símbolo…" style="background:rgba(7,11,20,.6);border:1px solid var(--border-strong);border-radius:10px;color:var(--txt);padding:8px 12px;font-family:inherit;outline:none">
+    <button class="btn" id="btn-sync"><i class="fas fa-rotate"></i> Sincronizar ahora</button>
+  </div>
+</div>
+
+<div class="card" style="padding:0;overflow:hidden">
+  <div id="tbl-wrap" style="overflow-x:auto"></div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+let ORDERS = [];
+
+const STATUS_BADGE = {
+  'filled':'b-win', 'working':'b-amber', 'cancelled':'b-dim',
+  'partial filled':'b-info', 'rejected':'b-loss', 'issued':'b-dim',
+};
+
+function esc(s){ return (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function render(){
+  const f = $('#f-symbol').value.trim().toUpperCase();
+  const rows = f ? ORDERS.filter(o => (o.symbol||'').toUpperCase().includes(f)) : ORDERS;
+  const el = $('#tbl-wrap');
+  if (!rows.length){
+    el.innerHTML = `<div class="empty"><i class="fas fa-list-check"></i>
+      <p>${ORDERS.length ? 'Sin órdenes para ese filtro.' : 'Aún no hay órdenes. Conecta tu cuenta Lucid/Tradovate en la sección Cuentas y pulsa Sincronizar, o importa un CSV de orden history.'}</p></div>`;
+    return;
+  }
+  el.innerHTML = `<table class="tbl">
+    <thead><tr>
+      <th>Hora</th><th>Símbolo</th><th>Lado</th><th class="r">Qty</th><th class="r">Precio</th>
+      <th>Tipo</th><th>Estado</th><th>Cuenta</th><th>Captura</th>
+    </tr></thead>
+    <tbody>${rows.map(o => `
+      <tr>
+        <td class="num" style="color:var(--txt-dim)">${esc(o.time_filled || o.time_placed || '—')}</td>
+        <td><strong>${esc(o.symbol)}</strong></td>
+        <td><span class="side ${String(o.side).toUpperCase().startsWith('B') ? 'long' : 'short'}">
+          <i class="fas fa-arrow-${String(o.side).toUpperCase().startsWith('B') ? 'up' : 'down'}"></i>${String(o.side).toUpperCase() === 'BUY' ? 'Compra' : 'Venta'}</span></td>
+        <td class="r num">${o.qty ?? '—'}</td>
+        <td class="r num">${o.price !== null && o.price !== undefined ? Number(o.price).toFixed(2) : '—'}</td>
+        <td style="color:var(--txt-dim)">${esc(o.order_type || '—')}</td>
+        <td><span class="badge ${STATUS_BADGE[String(o.status||'').toLowerCase()] || 'b-dim'}">${esc((o.status || '—').toUpperCase())}</span></td>
+        <td style="color:var(--txt-dim)">${esc(o.account_name || o.account_external_id || '—')}</td>
+        <td>${(() => { const shots = o.screenshots || [];
+          return `${shots.slice(0, 2).map(u =>
+            `<img src="${u}" loading="lazy" style="width:44px;height:30px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:zoom-in;margin-right:4px" onclick="openImage('${u}')">`).join('')}` +
+            (shots.length > 2 ? `<span style="color:var(--txt-faint);font-size:11px;margin-right:4px">+${shots.length - 2}</span>` : '') +
+            `<button class="btn btn-sm" data-shot="${o.id}" title="Adjuntar captura (o pega con Ctrl+V)"><i class="fas fa-image"></i> +</button>`;
+        })()}</td>
+      </tr>`).join('')}</tbody></table>`;
+  $$('[data-shot]').forEach(b => b.onclick = () => {
+    const id = b.dataset.shot;
+    PENDING_ORDER = id;                     // por si pega desde el portapapeles
+    pickUpload(async url => {
+      PENDING_ORDER = null;
+      await attachShot(id, url);
+    });
+  });
+}
+
+let PENDING_ORDER = null;   // id de la orden a la que se pegará una captura
+async function attachShot(id, url, replace){
+  const o = ORDERS.find(x => String(x.id) === String(id)) || {};
+  const shots = replace ? [url] : [...(o.screenshots || []), url];
+  const j = await (await fetch(`/api/orders/${id}/screenshot`, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({screenshots: shots})})).json();
+  j.success ? showToast('Captura adjuntada ✓') : showToast(j.error || 'Error', true);
+  load();
+}
+
+/* pegar captura desde el portapapeles: primero clic en el botón + de la fila */
+window.onPasteImage = url => {
+  if (!PENDING_ORDER){
+    showToast('Haz clic en el botón + de la orden y luego pega (Ctrl+V)', true);
+    return;
+  }
+  const id = PENDING_ORDER;
+  PENDING_ORDER = null;
+  attachShot(id, url);
+};
+
+async function load(){
+  ORDERS = await (await fetch('/api/orders')).json();
+  render();
+}
+
+$('#f-symbol').addEventListener('input', render);
+$('#btn-sync').onclick = async () => {
+  showToast('Sincronizando con Tradovate…');
+  const j = await (await fetch('/api/integrations/tradovate/sync', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+  const ok = (j.summary || []).filter(s => !s.error);
+  const bad = (j.summary || []).filter(s => s.error);
+  showToast(ok.length ? `Sync: ${ok.map(s => `+${s.orders} órdenes, +${s.trades} trades`).join(' · ')}` : 'Nada que sincronizar', !!bad.length);
+  await load();
+};
+
+load();
+</script>
+{% endblock %}

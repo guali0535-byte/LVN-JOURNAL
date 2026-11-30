@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Entradas · GexJournal{% endblock %}
+
+{% block content %}
+<div class="topbar">
+  <div>
+    <h2>Entradas <em>del día</em></h2>
+    <p>Tu libreta diaria: cómo te sentiste, qué aprendiste y qué corregir mañana.</p>
+  </div>
+  <div class="chips" style="gap:8px">
+    <input id="f-date" type="date" style="background:rgba(7,11,20,.6);border:1px solid var(--border-strong);border-radius:10px;color:var(--txt);padding:8px 10px;font-family:inherit;outline:none">
+    <button class="btn btn-primary" id="btn-new"><i class="fas fa-plus"></i> Nueva entrada</button>
+  </div>
+</div>
+
+<!-- editor -->
+<div class="card" id="editor" style="display:none;margin-bottom:18px">
+  <h3><i class="fas fa-pen"></i> {% if edit_id %}Editar{% else %}Nueva{% endif %} entrada</h3>
+  <div class="grid-form" style="grid-template-columns:1.2fr .6fr 1fr">
+    <div class="fld"><label>Título</label><input id="e-title" placeholder="Ej: Seguí el plan en NY open"></div>
+    <div class="fld"><label>Estado</label>
+      <select id="e-mood">
+        <option value="bien">😊 Bien — en zona</option>
+        <option value="normal" selected>😐 Normal — concentrado</option>
+        <option value="mal">😠 Mal — fuera de plan</option>
+      </select>
+    </div>
+    <div class="fld"><label>Etiquetas</label><input id="e-tags" placeholder="paciencia, FOMO, sueño, disciplina"></div>
+  </div>
+  <div class="fld" style="margin-top:12px"><label>Contenido</label>
+    <textarea id="e-body" rows="6" placeholder="Qué funcionó, qué no, y una acción concreta para mañana…"></textarea></div>
+  <div style="display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap">
+    <button class="btn" id="btn-shot"><i class="fas fa-image"></i> Añadir captura</button>
+    <span id="shot-preview" style="color:var(--txt-faint);font-size:12.5px"></span>
+    <span style="flex:1"></span>
+    <button class="btn btn-primary" id="btn-save">Guardar</button>
+    <button class="btn" id="btn-cancel">Cancelar</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3><i class="fas fa-timeline"></i> Historial</h3>
+  <div id="list"></div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+let EDIT_ID = null;
+let SHOTS = [];
+
+function moodBadge(m){
+  return m === 'bien'  ? '<span class="badge b-win">😊 Bien</span>'
+       : m === 'mal'   ? '<span class="badge b-loss">😠 Mal</span>'
+       : '<span class="badge b-dim">😐 Normal</span>';
+}
+
+function esc(s){ return (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+async function load(){
+  const entries = await (await fetch('/api/entries')).json();
+  const el = $('#list');
+  if (!entries.length){
+    el.innerHTML = `<div class="empty"><i class="fas fa-feather"></i>
+      <p>Aún no hay entradas. Apunta después de cada sesión: el proceso pesa más que el P&L del día.</p></div>`;
+    return;
+  }
+  el.innerHTML = entries.map(e => `
+    <article style="padding:14px 4px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <strong style="font-size:14.5px">${esc(e.title)}</strong>
+        ${moodBadge(e.mood)}
+        ${(e.tags || '').split(',').filter(Boolean).map(t => `<span class="badge b-info">${esc(t.trim())}</span>`).join('')}
+        <span class="num" style="margin-left:auto;color:var(--txt-dim);font-size:12.5px">
+          ${e.time ? e.time : ''} · ${e.date}</span>
+        <button class="btn btn-sm" data-edit="${e.id}"><i class="fas fa-edit"></i></button>
+        <button class="btn btn-sm btn-danger" data-del="${e.id}"><i class="fas fa-trash"></i></button>
+      </div>
+      ${e.body ? `<p style="color:var(--txt-dim);font-size:13.5px;white-space:pre-wrap;margin-top:8px">${esc(e.body)}</p>` : ''}
+      ${e.screenshot_url ? `<img src="${e.screenshot_url}" loading="lazy" style="margin-top:10px;max-width:min(420px,100%);max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--border-strong);cursor:zoom-in" onclick="openImage('${e.screenshot_url}')">` : ''}
+    </article>`).join('');
+  $$('[data-del]').forEach(b => b.onclick = () => del(b.dataset.del));
+  $$('[data-edit]').forEach(b => b.onclick = () => openEdit(entries.find(x => x.id == b.dataset.edit)));
+}
+
+function openForm(){
+  EDIT_ID = null; SHOTS = [];
+  $('#editor').style.display = 'block';
+  $('#e-title').value = ''; $('#e-body').value = ''; $('#e-tags').value = '';
+  $('#e-mood').value = 'normal'; showShot();
+  $('#f-date').value = $('#f-date').value || new Date().toISOString().slice(0,10);
+  $('#e-title').focus();
+}
+function openEdit(e){
+  EDIT_ID = e.id; SHOTS = [...(e.screenshots || [])];
+  $('#editor').style.display = 'block';
+  $('#e-title').value = e.title || '';
+  $('#e-body').value = e.body || '';
+  $('#e-tags').value = e.tags || '';
+  $('#e-mood').value = ['bien','normal','mal'].includes(e.mood) ? e.mood : 'normal';
+  showShot();
+  if (e.date) $('#f-date').value = e.date;
+  $('#editor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+/* capturas (varias) */
+function showShot(){
+  $('#shot-preview').innerHTML = SHOTS.length
+    ? `<div class="shot-grid">${SHOTS.map((u, i) => `
+        <span class="shot-item">
+          <img src="${u}" onclick="openImage('${u}')">
+          <button type="button" class="shot-x" data-i="${i}" title="Quitar"><i class="fas fa-xmark"></i></button>
+        </span>`).join('')}</div>`
+    : '<span style="color:var(--txt-faint);font-size:12.5px">Sin capturas — añade una o pega con Ctrl+V</span>';
+  $$('#shot-preview .shot-x').forEach(b => b.onclick = () => { SHOTS.splice(+b.dataset.i, 1); showShot(); });
+}
+$('#btn-shot').onclick = () => pickUpload(url => { SHOTS.push(url); showShot(); });
+/* pegar captura desde el portapapeles */
+window.onPasteImage = url => {
+  if ($('#editor').style.display !== 'none' && $('#editor').style.display !== ''){
+    SHOTS.push(url); showShot();
+    showToast('Captura pegada en la entrada ✓');
+  } else {
+    openForm();
+    SHOTS.push(url); showShot();
+    showToast('Nueva entrada creada con la captura pegada ✓');
+  }
+};
+/* limpiar */
+
+$('#btn-new').onclick = openForm;
+$('#btn-cancel').onclick = () => { $('#editor').style.display = 'none'; EDIT_ID = null; };
+$('#btn-save').onclick = async () => {
+  const payload = {
+    date: $('#f-date').value || new Date().toISOString().slice(0,10),
+    time: new Date().toTimeString().slice(0,5),
+    title: $('#e-title').value, body: $('#e-body').value,
+    tags: $('#e-tags').value, mood: $('#e-mood').value,
+    screenshot_url: SHOTS[0] || null,
+    screenshots: SHOTS,
+  };
+  const url = EDIT_ID ? `/api/entries/${EDIT_ID}` : '/api/entries/add';
+  method = EDIT_ID ? 'PUT' : 'POST';
+  const res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  const j = await res.json();
+  if (j.success){ showToast(EDIT_ID ? 'Entrada actualizada' : 'Entrada guardada'); $('#editor').style.display='none'; EDIT_ID=null; load(); }
+  else showToast(j.error || 'Error al guardar', true);
+};
+function del(id){
+  const btn = document.querySelector(`[data-del="${id}"]`);
+  const art = btn ? btn.closest('article') : null;
+  if (art) art.style.display = 'none';   // desaparece de la vista ya
+  undoToast('Entrada eliminada',
+    () => { if (art) art.style.display = ''; showToast('Entrada restaurada ✓'); },
+    async () => {
+      const j = await (await fetch(`/api/entries/${id}`, {method:'DELETE', keepalive:true})).json();
+      if (!j.success) showToast(j.error || 'Error', true);
+      load();
+    });
+}
+$('#f-date').addEventListener('change', load);
+
+$('#f-date').value = new Date().toISOString().slice(0,10);
+load();
+</script>
+{% endblock %}

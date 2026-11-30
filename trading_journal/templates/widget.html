@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premarket · GexJournal</title>
+<link rel="icon" type="image/png" href="/static/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0d1420;font-family:'Inter',sans-serif}
+#pmw{background:#0d1420;border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:14px;
+  box-shadow:0 24px 70px rgba(0,0,0,.6);font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#pmw.min{padding-bottom:8px}
+#pmw.min .pmw-tabs,#pmw.min .pmw-body,#pmw.min #pm-watchbox,#pmw.min .pmw-sub{display:none}
+/* esquinas para redimensionar (arrastrar) */
+.rz{position:absolute;width:16px;height:16px;z-index:50;touch-action:none}
+#pmw.min .rz{display:none}
+.rz::after{content:'';position:absolute;right:3px;bottom:3px;width:7px;height:7px;
+  border-right:2px solid rgba(148,163,184,.35);border-bottom:2px solid rgba(148,163,184,.35);border-radius:1px}
+.rz:hover::after{border-color:#f5c451}
+.rz-tl{top:0;left:0;cursor:nwse-resize}
+.rz-tr{top:0;right:0;cursor:nesw-resize}
+.rz-bl{bottom:0;left:0;cursor:nesw-resize}
+.rz-br{bottom:0;right:0;cursor:nwse-resize}
+.rz-tl::after{right:auto;bottom:auto;left:3px;top:3px;transform:rotate(180deg)}
+.rz-tr::after{right:3px;bottom:auto;top:3px;transform:rotate(90deg)}
+.rz-bl::after{right:auto;bottom:3px;left:3px;transform:rotate(-90deg)}
+.pmw-head{display:flex;justify-content:space-between;align-items:center;flex:none}
+.pmw-head h4{margin:0;font-size:15px;font-weight:800;color:#fff;font-family:'Outfit',sans-serif}
+.pmw-head h4 i{color:#f5c451;font-size:12px;margin-right:7px}
+.pmw-btns{display:flex;gap:2px}
+.pmw-btns button{background:none;border:0;color:#8a92a6;cursor:pointer;font-size:12px;padding:4px 7px;border-radius:7px;font-family:inherit;font-weight:700}
+.pmw-btns button:hover{color:#fff;background:rgba(148,163,184,.12)}
+.pmw-sub{color:#8a92a6;font-size:11.5px;margin-top:3px;flex:none}
+.pmw-stale{color:#e0a93c;font-weight:700}
+.pmw-pref{background:rgba(87,184,148,.12);color:#7fd6b2;border:0;border-radius:99px;padding:4px 10px;font-size:10.5px;font-weight:700}
+.pmw-tabs{display:flex;background:rgba(148,163,184,.07);border-radius:11px;padding:3px;margin:10px 0;flex:none}
+.pmw-tab{flex:1;padding:7px;border-radius:8px;border:0;background:transparent;color:#8a92a6;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.pmw-tab.on{background:#1b2436;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pmw-body{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#2a3548 transparent}
+.pmw-body::-webkit-scrollbar{width:5px}
+.pmw-body::-webkit-scrollbar-thumb{background:#2a3548;border-radius:99px}
+.pmw-sc{border:1px solid rgba(148,163,184,.1);border-left:3px solid transparent;border-radius:12px;padding:11px 12px;margin-bottom:8px;cursor:pointer;background:rgba(148,163,184,.02)}
+.pmw-sc.on{border-left-color:#f5c451;background:rgba(245,196,81,.05)}
+.pmw-sc .r1{display:flex;align-items:center;gap:8px}
+.pmw-sc .e{font-size:10.5px;font-weight:800;color:#5aa7e0;background:rgba(90,167,224,.14);border-radius:6px;padding:3px 7px;flex:none}
+.pmw-sc .t{font-weight:700;font-size:13px;color:#fff;flex:1}
+.pmw-sc .dir{font-size:9.5px;font-weight:800;border-radius:6px;padding:3px 8px;flex:none}
+.dir-LONG{color:#7fd6b2;background:rgba(87,184,148,.14)}
+.dir-SHORT{color:#fb7185;background:rgba(251,113,133,.14)}
+.dir-ANY{color:#8a92a6;background:rgba(148,163,184,.12)}
+.pmw-sc .entryrow{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 6px;padding-bottom:7px;border-bottom:1px solid rgba(148,163,184,.12)}
+.pmw-sc .entrylbl{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:#8a92a6;font-weight:700}
+.pmw-sc .entryval{font-size:15px;font-weight:800;color:#fff}
+.pmw-sc .cond{display:flex;gap:8px;margin-bottom:5px}
+.pmw-sc .clbl{flex:0 0 52px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#8a92a6;font-weight:700;padding-top:2px}
+.pmw-sc .ctxt{color:#c7cdd9;font-size:12px;line-height:1.45}
+.pmw-sc .texto{color:#c7cdd9;font-size:12.5px;line-height:1.55;margin-top:7px;white-space:pre-wrap}
+.pmw-lv{display:flex;align-items:center;gap:9px;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,.08);flex:none}
+.pmw-lv .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pmw-lv .lab{flex:1;font-size:12.5px;color:#e8ecf4;font-weight:600}
+.pmw-lv .note{font-size:11px;color:#8a92a6}
+.pmw-lv .prc{font-size:13px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.pmw-watch{background:rgba(90,167,224,.1);border-radius:10px;padding:9px 11px;margin-top:10px;font-size:12px;color:#bcd8f0;line-height:1.45;flex:none}
+.pmw-watch b{color:#7fb8e0}
+.pmw-empty{color:#8a92a6;font-size:12.5px;text-align:center;padding:16px 6px}
+.pmw-empty a{color:#f5c451}
+.kind-VAH{background:#57b894}.kind-VAL{background:#e05a5a}.kind-POC{background:#f5c451}
+.kind-PARED{background:#a98ef5}.kind-NIVEL{background:#5aa7e0}.kind-OTRA{background:#8a92a6}
+.pmw-nofetch{color:#e0a93c;font-size:11px;text-align:center;padding:4px}
+</style>
+</head>
+<body>
+<div id="pmw">
+  <div class="rz rz-tl" data-c="tl" title="Arrastra para redimensionar"></div>
+  <div class="rz rz-tr" data-c="tr" title="Arrastra para redimensionar"></div>
+  <div class="rz rz-bl" data-c="bl" title="Arrastra para redimensionar"></div>
+  <div class="rz rz-br" data-c="br" title="Arrastra para redimensionar"></div>
+  <div class="pmw-head pywebview-drag-region" id="pm-head">
+    <h4><i class="fas fa-binoculars"></i>Premarket</h4>
+    <div class="pmw-btns">
+      <button id="b-sm" title="Achicar">A−</button>
+      <button id="b-lg" title="Agrandar">A+</button>
+      <button id="b-min" title="Minimizar (solo barra)">−</button>
+      <button id="b-close" title="Cerrar">✕</button>
+    </div>
+  </div>
+  <div class="pmw-sub" id="pm-sub"></div>
+  <div class="pmw-tabs">
+    <button class="pmw-tab on" data-t="sc">Escenarios</button>
+    <button class="pmw-tab" data-t="lv">Niveles clave</button>
+  </div>
+  <div class="pmw-body" id="pm-body"></div>
+  <div id="pm-watchbox"></div>
+</div>
+
+<!-- Font Awesome (mismos iconos que la web) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const KCLS = {vah:'kind-VAH', val:'kind-VAL', poc:'kind-POC', pared:'kind-PARED', nivel:'kind-NIVEL', otra:'kind-OTRA'};
+const DIR_LBL = {LONG:'Compras', SHORT:'Ventas', ANY:'Cualquiera'};
+let PLAN = null, IS_TODAY = false, TAB = localStorage.getItem('wTab') || 'sc', TIMER = null;
+let MINIMIZED = localStorage.getItem('wMin') === '1';
+const api = () => (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
+
+async function load(){
+  try {
+    const j = await (await fetch('/api/premarket/today')).json();
+    PLAN = j.plan; IS_TODAY = !!j.is_today;
+  } catch { PLAN = null; }
+  render();
+}
+function render(){
+  const p = PLAN;
+  if (!p){
+    $('#pm-sub').textContent = 'Sin plan para mostrar';
+    $('#pm-body').innerHTML = `<div class="pmw-empty">GexJournal no responde.<br>Abre la app y espera unos segundos…</div>`;
+    $('#pm-watchbox').innerHTML = '';
+    return;
+  }
+  const [y, m, d] = (p.date || '').split('-').map(Number);
+  const fecha = y ? `${DIAS[new Date(y, m-1, d).getDay()]} ${d} ${MES[m-1]}` : '—';
+  $('#pm-sub').innerHTML = `${fecha} · ${esc(p.symbol || 'NQ')}` +
+    (IS_TODAY ? '' : ' <span class="pmw-stale">· plan anterior</span>');
+  const pref = p.preferred
+    ? `<div style="display:flex;justify-content:flex-end;margin-top:4px"><span class="pmw-pref">${esc(p.preferred)}</span></div>` : '';
+  if (TAB === 'sc'){
+    const scs = p.scenarios || [];
+    $('#pm-body').innerHTML = pref
+      + (scs.length ? scs.map((s, i) => {
+          const txt = (s.texto || [s.si, s.entonces].filter(Boolean).join('\n')).trim();
+          return `
+      <div class="pmw-sc${i === p.active_idx ? ' on' : ''}" data-i="${i}">
+        <div class="r1"><span class="e">E${i+1}</span>${s.title ? `<span class="t">${esc(s.title)}</span>` : ''}<span class="dir dir-${esc(s.dir || 'ANY')}">${DIR_LBL[s.dir || 'ANY'] || esc(s.dir || 'ANY')}</span></div>
+        ${s.entry ? `<div class="entryrow"><span class="entrylbl">Entry ideal</span><span class="entryval">${esc(s.entry)}</span></div>` : ''}
+        ${txt ? `<div class="texto">${esc(txt)}</div>` : ''}
+      </div>`;
+        }).join('')
+      : pref + '<div class="pmw-empty">El plan no tiene escenarios.<br>Redactalos en GexJournal → Premarket</div>');
+    $$('#pm-body .pmw-sc').forEach(el => el.onclick = async () => {
+      const i = +el.dataset.i;
+      const idx = p.active_idx === i ? null : i;
+      try { await fetch('/api/premarket/' + p.id, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({active_idx: idx})}); } catch {}
+      p.active_idx = idx; render();
+    });
+  } else {
+    const lvs = p.levels || [];
+    $('#pm-body').innerHTML = lvs.length ? lvs.map(l => `
+      <div class="pmw-lv">
+        <span class="dot ${KCLS[(l.kind || 'nivel').toLowerCase()] || 'kind-NIVEL'}"></span>
+        <span class="lab">${esc(l.label)}</span>
+        ${l.note ? `<span class="note">${esc(l.note)}</span>` : ''}
+        <span class="prc">${esc(l.price)}</span>
+      </div>`).join('')
+      : '<div class="pmw-empty">Sin niveles clave.</div>';
+  }
+  $('#pm-watchbox').innerHTML = p.watch ? `<div class="pmw-watch"><b>Watch</b> · ${esc(p.watch)}</div>` : '';
+}
+
+/* ---------- tabs ---------- */
+$$('.pmw-tab').forEach(t => t.onclick = () => {
+  TAB = t.dataset.t; localStorage.setItem('wTab', TAB);
+  $$('.pmw-tab').forEach(x => x.classList.toggle('on', x === t));
+  render();
+});
+$$('.pmw-tab').forEach(t => t.classList.toggle('on', t.dataset.t === TAB));
+
+/* ---------- redimensionar arrastrando esquinas ---------- */
+(function(){
+  const CORNER = {tl:{}, tr:{}, bl:{}, br:{}};
+  let start = null, last = 0;
+  $$('.rz').forEach(h => h.addEventListener('pointerdown', e => {
+    if (!api()) return;
+    e.preventDefault();
+    start = {
+      c: h.dataset.c,
+      sx: e.screenX, sy: e.screenY,
+      wx: window.screenX, wy: window.screenY,
+      w: window.innerWidth, h: window.innerHeight,
+    };
+    h.setPointerCapture && h.setPointerCapture(e.pointerId);
+  }));
+  document.addEventListener('pointermove', e => {
+    if (!start) return;
+    const now = Date.now();
+    if (now - last < 70) return;      // throttle
+    last = now;
+    const dx = e.screenX - start.sx, dy = e.screenY - start.sy;
+    const a = api();
+    if (!a) return;
+    let w, h, x = null, y = null;
+    if (start.c === 'br' || start.c === 'tr'){
+      w = start.w + dx; x = start.wx;
+    } else {
+      w = start.w - dx; x = start.wx + (start.w - w);   // borde derecho fijo
+    }
+    if (start.c === 'br' || start.c === 'bl'){
+      h = start.h + dy; y = start.wy;
+    } else {
+      h = start.h - dy; y = start.wy + (start.h - h);   // borde inferior fijo
+    }
+    a.resize_to(w, h, x, y);
+  });
+  document.addEventListener('pointerup', () => { start = null; });
+  document.addEventListener('pointercancel', () => { start = null; });
+})();
+
+/* ---------- botones de ventana (pywebview) ---------- */
+function applyMinUI(){
+  $('#pmw').classList.toggle('min', MINIMIZED);
+  $('#b-min').innerHTML = MINIMIZED ? '<i class="fas fa-up-right-and-down-left-from-center"></i>' : '−';
+  $('#b-min').title = MINIMIZED ? 'Restaurar' : 'Minimizar (solo barra)';
+}
+$('#b-sm').onclick = () => api() && api().shrink();
+$('#b-lg').onclick = () => api() && api().grow();
+$('#b-close').onclick = () => api() ? api().close() : window.close();
+$('#b-min').onclick = () => {
+  MINIMIZED = !MINIMIZED;
+  localStorage.setItem('wMin', MINIMIZED ? '1' : '0');
+  applyMinUI();
+  if (api()) (MINIMIZED ? api().minimize() : api().restore());
+};
+applyMinUI();
+
+/* ---------- boot ---------- */
+load();
+TIMER = setInterval(load, 60000);
+// pywebview tarda un pelin en inyectar la api: aplica estado de minimize guardado
+let tries = 0;
+const iv = setInterval(() => {
+  if (api() || ++tries > 20){
+    if (api() && MINIMIZED) api().minimize();
+    clearInterval(iv);
+  }
+}, 300);
+</script>
+</body>
+</html>
