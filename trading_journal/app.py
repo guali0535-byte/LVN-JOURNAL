@@ -32,7 +32,19 @@ app.config['SECRET_KEY'] = 'trading-journal-secret-key'
 UPLOAD_DIR = BASE_DIR / 'static' / 'uploads'
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-engine = create_engine(f'sqlite:///{DB_PATH}', future=True)
+# ------------------------------------------------------------------
+# Base de datos: Postgres (Vercel/produccion) si DATABASE_URL esta
+# definida; si no, SQLite local para desarrollo.
+# ------------------------------------------------------------------
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if DATABASE_URL:
+    # Supabase/Neon entregan "postgres://" — SQLAlchemy 2.0 requiere "postgresql://"
+    if DATABASE_URL.startswith('postgres://'):
+        DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+    engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True)
+else:
+    engine = create_engine(f'sqlite:///{DB_PATH}', future=True)
+
 Base = declarative_base()
 Session = sessionmaker(bind=engine, future=True)
 
