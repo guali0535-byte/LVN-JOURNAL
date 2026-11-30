@@ -30,7 +30,10 @@ app = Flask(
 app.config['SECRET_KEY'] = 'trading-journal-secret-key'
 
 UPLOAD_DIR = BASE_DIR / 'static' / 'uploads'
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass  # FS read-only (ej. Vercel): la carpeta ya existe en el bundle o no se puede crear
 
 # ------------------------------------------------------------------
 # Base de datos: Postgres (Vercel/produccion) si DATABASE_URL esta
