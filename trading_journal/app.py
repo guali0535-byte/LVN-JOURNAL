@@ -38,9 +38,12 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # ------------------------------------------------------------------
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL:
-    # Supabase/Neon entregan "postgres://" — SQLAlchemy 2.0 requiere "postgresql://"
+    # Supabase/Neon entregan "postgres://" o "postgresql://" sin driver.
+    # Usamos psycopg2 (psycopg2-binary) que es el driver instalado.
     if DATABASE_URL.startswith('postgres://'):
-        DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+        DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql+psycopg2://', 1)
+    elif DATABASE_URL.startswith('postgresql://'):
+        DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+psycopg2://', 1)
     engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True)
 else:
     engine = create_engine(f'sqlite:///{DB_PATH}', future=True)
@@ -280,7 +283,8 @@ def _ensure_columns():
                     cx.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {ddl}')
 
 
-_ensure_columns()
+if not os.environ.get('DATABASE_URL'):
+    _ensure_columns()
 
 
 # ------------------------------------------------------------------
