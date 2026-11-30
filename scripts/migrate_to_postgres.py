@@ -26,7 +26,9 @@ if not DATABASE_URL:
     print("ERROR: define la variable de entorno DATABASE_URL con la cadena de Postgres.")
     sys.exit(1)
 if DATABASE_URL.startswith('postgres://'):
-    DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+    DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql+psycopg2://', 1)
+elif DATABASE_URL.startswith('postgresql://'):
+    DATABASE_URL = DATABASE_URL.replace('postgresql://', 'postgresql+psycopg2://', 1)
 
 print(f"Origen (SQLite): {SQLITE_PATH}")
 print(f"Destino (Postgres): {DATABASE_URL.split('@')[-1]}")
