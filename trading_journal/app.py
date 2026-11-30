@@ -932,6 +932,15 @@ ALLOWED_IMG = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg',
                'webp': 'image/webp', 'gif': 'image/gif'}
 
 
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+SUPABASE_SERVICE_KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
+SUPABASE_BUCKET = os.environ.get('SUPABASE_BUCKET', 'screenshots')
+
+
+def _supabase_storage_ok():
+    return bool(SUPABASE_URL and SUPABASE_SERVICE_KEY)
+
+
 @app.route('/api/uploads', methods=['POST'])
 def upload_image():
     """Guarda una imagen en static/uploads y devuelve la URL relativa."""
@@ -947,17 +956,79 @@ def upload_image():
                         'error': 'Formato no permitido (usa PNG, JPG, WEBP o GIF)'}), 400
     import uuid
     name = f"{uuid.uuid4().hex[:12]}.{ext}"
+    data = file.read()
+
+    # Persistente (Supabase Storage) cuando esta configurado
+    if _supabase_storage_ok():
+        try:
+            import requests as _rq
+            path = name
+            put_url = f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{path}"
+            headers = {
+                'Authorization': f'Bearer {SUPABASE_SERVICE_KEY}',
+                'apikey': SUPABASE_SERVICE_KEY,
+                'Content-Type': file.mimetype or ALLOWED_IMG.get(ext, 'application/octet-stream'),
+                'x-upsert': 'true',
+            }
+            r = _rq.post(put_url, data=data, headers=headers, timeout=30)
+            if r.status_code in (200, 201):
+                public_url = (f"{SUPABASE_URL}/storage/v1/object/public/"
+                              f"{SUPABASE_BUCKET}/{path}")
+                return jsonify({'success': True, 'url': public_url})
+        except Exception:
+            pass
+
+    # Local: archivo en disco
+    try:
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    file.stream.seek(0)
     file.save(str(UPLOAD_DIR / name))
     return jsonify({'success': True, 'url': f'/static/uploads/{name}'})
 
 
+@app.route('/api/uploads/delete', methods=['POST'])
 @app.route('/api/uploads/<path:name>', methods=['DELETE'])
-def delete_uploaded_image(name):
-    """Elimina un archivo previamente subido (limpieza al borrar registros)."""
-    target = (UPLOAD_DIR / name).resolve()
-    if target.parent != UPLOAD_DIR.resolve() or not target.is_file():
+def delete_uploaded_image(name=None):
+    """Elimina un archivo previamente subido (limpieza al borrar registros).
+    Acepta JSON {'url': '...'} o path para soportar URLs de Supabase Storage."""
+    url = (request.get_json(silent=True) or {}).get('url') if request.is_json else None
+    url = url or request.args.get('url') or ''
+    if not url and name:
+        url = name
+    url = url.strip()
+
+    # Supabase Storage
+    if _supabase_storage_ok() and SUPABASE_URL and url.startswith(SUPABASE_URL):
+        try:
+            import requests as _rq
+            # Extraer path del objeto dentro del bucket
+            marker = f"/object/public/{SUPABASE_BUCKET}/"
+            idx = url.find(marker)
+            if idx == -1:
+                marker = f"/object/{SUPABASE_BUCKET}/"
+                idx = url.find(marker)
+            if idx != -1:
+                obj_path = url[idx + len(marker):]
+                del_url = f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{obj_path}"
+                headers = {'Authorization': f'Bearer {SUPABASE_SERVICE_KEY}',
+                           'apikey': SUPABASE_SERVICE_KEY}
+                _rq.delete(del_url, headers=headers, timeout=15)
+        except Exception:
+            pass
+        return jsonify({'success': True})
+
+    # Local: name viene del path o del url
+    name = url.rsplit('/', 1)[-1]
+    if not name:
         return jsonify({'success': False, 'error': 'Archivo no encontrado'}), 404
-    target.unlink()
+    target = (UPLOAD_DIR / name).resolve()
+    try:
+        if target.parent == UPLOAD_DIR.resolve() and target.is_file():
+            target.unlink()
+    except OSError:
+        pass
     return jsonify({'success': True})
 
 
